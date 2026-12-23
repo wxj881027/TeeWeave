@@ -74,6 +74,10 @@
 #include <vector>
 
 class IMap;
+namespace tw
+{
+class CBridge;
+}
 
 class CGameInfo
 {
@@ -150,6 +154,9 @@ enum class EClientIdFormat
 class CGameClient : public IGameClient
 {
 public:
+	~CGameClient() override;
+	std::unique_ptr<tw::CBridge> m_pTeeWeave;
+
 	// all components
 	CInfoMessages m_InfoMessages;
 	CCamera m_Camera;

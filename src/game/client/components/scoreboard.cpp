@@ -19,6 +19,7 @@
 #include <game/client/components/countryflags.h>
 #include <game/client/components/motd.h>
 #include <game/client/components/statboard.h>
+#include <game/bridge.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
@@ -1012,6 +1013,16 @@ void CScoreboard::OnRender()
 		{
 			LockMouse();
 		}
+		return;
+	}
+
+	// 保留原版开关、死亡显示和光标复位，只替换计分板的绘制。
+	if(GameClient()->m_pTeeWeave->ReplaceScoreboard())
+	{
+		if(m_MouseUnlocked)
+			LockMouse();
+		if(GameClient()->m_Motd.IsActive())
+			GameClient()->m_Motd.Clear();
 		return;
 	}
 

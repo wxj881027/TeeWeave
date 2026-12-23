@@ -3,6 +3,10 @@
 
 #include "graphics_threaded.h"
 
+#if defined(TW_GAME_CLIENT)
+#include <backend/loader.h>
+#endif
+
 #include <base/dbg.h>
 #include <base/detect.h>
 #include <base/io.h>
@@ -210,6 +214,37 @@ void CGraphics_Threaded::MapScreen(const CScreenRect &ScreenRect)
 CScreenRect CGraphics_Threaded::GetScreen() const
 {
 	return CScreenRect(m_State.m_ScreenTL, m_State.m_ScreenBR);
+}
+
+bool CGraphics_Threaded::BeginExtensionDraw()
+{
+	if(m_ExtensionState.m_Active || m_Drawing != EDrawing::NONE || m_NumVertices != 0)
+		return false;
+	m_ExtensionState.m_State = m_State;
+	mem_copy(m_ExtensionState.m_aColor, m_aColor, sizeof(m_aColor));
+	mem_copy(m_ExtensionState.m_aTexture, m_aTexture, sizeof(m_aTexture));
+	m_ExtensionState.m_Rotation = m_Rotation;
+	m_ExtensionState.m_CurIndex = m_CurIndex;
+	m_ExtensionState.m_Active = true;
+	ClipDisable();
+	BlendNormal();
+	WrapNormal();
+	TextureClear();
+	return true;
+}
+
+void CGraphics_Threaded::EndExtensionDraw()
+{
+	dbg_assert(m_ExtensionState.m_Active, "Unbalanced extension drawing");
+	// 未提交的顶点属于本次扩展，不得参与原版的下一批绘制。
+	m_Drawing = EDrawing::NONE;
+	m_NumVertices = 0;
+	m_State = m_ExtensionState.m_State;
+	mem_copy(m_aColor, m_ExtensionState.m_aColor, sizeof(m_aColor));
+	mem_copy(m_aTexture, m_ExtensionState.m_aTexture, sizeof(m_aTexture));
+	m_Rotation = m_ExtensionState.m_Rotation;
+	m_CurIndex = m_ExtensionState.m_CurIndex;
+	m_ExtensionState.m_Active = false;
 }
 
 void CGraphics_Threaded::LinesBegin()
@@ -2127,7 +2162,7 @@ int CGraphics_Threaded::IssueInit()
 		Flags |= IGraphicsBackend::INITFLAG_VSYNC;
 	}
 
-	const int Result = m_pBackend->Init("DDNet Client", &g_Config.m_GfxScreen, &g_Config.m_GfxScreenWidth, &g_Config.m_GfxScreenHeight, &g_Config.m_GfxScreenRefreshRate, &g_Config.m_GfxFsaaSamples, Flags, &m_DesktopSize.x, &m_DesktopSize.y, &m_ScreenWidth, &m_ScreenHeight, m_pStorage);
+	const int Result = m_pBackend->Init("TeeWeave", &g_Config.m_GfxScreen, &g_Config.m_GfxScreenWidth, &g_Config.m_GfxScreenHeight, &g_Config.m_GfxScreenRefreshRate, &g_Config.m_GfxFsaaSamples, Flags, &m_DesktopSize.x, &m_DesktopSize.y, &m_ScreenWidth, &m_ScreenHeight, m_pStorage);
 	m_DrawableWidth = m_ScreenWidth;
 	m_DrawableHeight = m_ScreenHeight;
 	AddBackEndWarningIfExists();
@@ -2342,9 +2377,14 @@ int CGraphics_Threaded::Init()
 	m_FirstFreeBufferObjectIndex = -1;
 	m_FirstFreeQuadContainer = -1;
 
-	m_pBackend = CreateGraphicsBackend(Localize);
-	if(InitWindow() != 0)
-		return -1;
+#if defined(TW_GAME_CLIENT)
+	if(!tw::TryBackend(m_pBackend, [this]() { return IssueInit(); }))
+#endif
+	{
+		m_pBackend = CreateGraphicsBackend(Localize);
+		if(InitWindow() != 0)
+			return -1;
+	}
 
 	for(auto &FakeMode : g_aFakeModes)
 	{
@@ -2406,8 +2446,13 @@ int CGraphics_Threaded::Init()
 void CGraphics_Threaded::Shutdown()
 {
 	// shutdown the backend
-	m_pBackend->Shutdown();
-	delete m_pBackend;
+#if defined(TW_GAME_CLIENT)
+	if(!tw::ReleaseBackend(m_pBackend))
+#endif
+	{
+		m_pBackend->Shutdown();
+		delete m_pBackend;
+	}
 	m_pBackend = nullptr;
 
 	// delete the command buffers

@@ -6,6 +6,7 @@
 #include <base/lock.h>
 
 #include <engine/sound.h>
+#include <game/audio_window.h>
 
 #include <SDL_audio.h>
 #include <SDL_events.h>
@@ -89,6 +90,9 @@ class CSound : public IEngineSound
 	std::atomic<float> m_ListenerPositionX = 0.0f;
 	std::atomic<float> m_ListenerPositionY = 0.0f;
 	std::atomic<int> m_SoundVolume = 100;
+	std::atomic<bool> m_RequestPeaks = false;
+	std::atomic<uint32_t> m_OutputPeaks = 0;
+	tw::CAudioWindow m_OutputSamples;
 	int m_MixingRate = 48000;
 
 	class IEngineGraphics *m_pGraphics = nullptr;
@@ -154,6 +158,8 @@ public:
 
 	int MixingRate() const override { return m_MixingRate; }
 	void Mix(short *pFinalOut, unsigned Frames) override REQUIRES(!m_SoundLock);
+	vec2 ReadOutputPeaks() override;
+	unsigned ReadOutputSamples(double *pOut, unsigned Capacity) override;
 
 	void PauseAudioDevice() override;
 	void UnpauseAudioDevice() override;

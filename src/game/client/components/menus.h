@@ -584,6 +584,13 @@ protected:
 
 	// found in menus_settings_general.cpp
 	void RenderSettingsGeneral(CUIRect MainView);
+	void RenderSettingsTeeWeave(CUIRect MainView);
+	void RenderTeeWeavePermission(CUIRect Row, size_t ModIndex);
+	void ConfirmTeeWeavePermission();
+	char m_aTwOptions[65]{};
+	char m_aTwReviewId[65]{};
+	char m_aTwReviewDigest[65]{};
+	char m_aTwReviewPermission[97]{};
 	void RenderThemeSelection(CUIRect MainView);
 
 	// found in menus_settings_graphics.cpp
@@ -668,6 +675,8 @@ public:
 
 	bool IsInit() const { return m_IsInit; }
 
+	void OpenTeeWeave(const char *pOptions = nullptr);
+	bool ReviewingTeeWeave() const;
 	bool IsActive() const { return m_MenuActive; }
 	void SetActive(bool Active);
 
@@ -717,6 +726,7 @@ public:
 		SETTINGS_DDNET,
 		SETTINGS_ASSETS,
 		SETTINGS_CREDITS,
+		SETTINGS_TEEWEAVE,
 
 		SETTINGS_LENGTH,
 	};

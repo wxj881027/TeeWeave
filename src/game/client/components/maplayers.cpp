@@ -4,6 +4,7 @@
 
 #include <engine/map.h>
 
+#include <game/bridge.h>
 #include <game/client/gameclient.h>
 #include <game/localization.h>
 
@@ -44,6 +45,13 @@ void CMapLayers::OnMapLoad()
 
 	m_EnvEvaluator = CEnvelopeState(m_pLayers->Map(), m_OnlineOnly);
 	m_EnvEvaluator.OnInterfacesInit(GameClient());
+	// 替换只接管游戏前景和背景，菜单地图、实体模式专用背景保持独立。
+	m_UsingExternalRenderer = (this == &GameClient()->m_MapLayersBackground || this == &GameClient()->m_MapLayersForeground) && GameClient()->m_pTeeWeave->HasMapRenderer();
+	if(m_UsingExternalRenderer)
+	{
+		m_MapRenderer.Clear();
+		return;
+	}
 	m_MapRenderer.Load(m_Type, m_pLayers, m_pImages, &m_EnvEvaluator, ProgressBarCallback, true);
 }
 
@@ -52,6 +60,7 @@ void CMapLayers::OnStateChange(int NewState, int OldState)
 	if(NewState < IClient::STATE_ONLINE && m_pLayers == Layers())
 	{
 		m_MapRenderer.Clear();
+		m_UsingExternalRenderer = false;
 	}
 }
 
@@ -72,5 +81,25 @@ void CMapLayers::OnRender()
 	m_Params.m_DebugRenderClusterClips = g_Config.m_DbgRenderClusterClips;
 	m_Params.m_DebugRenderTileClips = g_Config.m_DbgRenderTileClips;
 
+	if((this == &GameClient()->m_MapLayersBackground || this == &GameClient()->m_MapLayersForeground) && GameClient()->m_pTeeWeave->HasMapRenderer())
+	{
+		if(!m_UsingExternalRenderer)
+		{
+			m_MapRenderer.Clear();
+			m_UsingExternalRenderer = true;
+		}
+		if(GameClient()->m_pTeeWeave->RenderMap(this == &GameClient()->m_MapLayersForeground, m_Params))
+		{
+			if(this == &GameClient()->m_MapLayersBackground)
+				Graphics()->MapScreenToInterface(m_Params.m_Center.x, m_Params.m_Center.y, m_Params.m_Zoom);
+			return;
+		}
+	}
+	// 热重载、禁用或回调失败后，在首次需要时重建原版资源。
+	if(m_UsingExternalRenderer)
+	{
+		m_UsingExternalRenderer = false;
+		m_MapRenderer.Load(m_Type, m_pLayers, m_pImages, &m_EnvEvaluator, std::nullopt, true);
+	}
 	m_MapRenderer.Render(m_Params);
 }

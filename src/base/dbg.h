@@ -4,7 +4,23 @@
 #ifndef BASE_DBG_H
 #define BASE_DBG_H
 
+#include <array>
 #include <functional>
+#include <string_view>
+
+// 可分发构建的断言保留源码相对位置，避免嵌入开发机的用户目录。
+#define DBG_SOURCE_FILE ([]() { \
+	static constexpr auto s_File = []() consteval { \
+		constexpr std::string_view Path(__FILE__); \
+		constexpr auto Src = Path.rfind("\\src\\") != Path.npos ? Path.rfind("\\src\\") : Path.rfind("/src/"); \
+		constexpr auto Rel = Path.substr(Src == Path.npos ? Path.find_last_of("/\\") + 1 : Src + 1); \
+		std::array<char, Rel.size() + 1> Result{}; \
+		for(size_t i = 0; i < Rel.size(); ++i) \
+			Result[i] = Rel[i]; \
+		return Result; \
+	}(); \
+	return s_File.data(); \
+}())
 
 /**
  * Utilities for debugging.
@@ -29,7 +45,7 @@
 	{ \
 		if(!(test)) [[unlikely]] \
 		{ \
-			dbg_assert_imp(__FILE__, __LINE__, fmt, ##__VA_ARGS__); \
+			dbg_assert_imp(DBG_SOURCE_FILE, __LINE__, fmt, ##__VA_ARGS__); \
 		} \
 	} while(false)
 
@@ -44,7 +60,7 @@
  *
  * @see dbg_break
  */
-#define dbg_assert_failed(fmt, ...) [[unlikely]] dbg_assert_imp(__FILE__, __LINE__, fmt, ##__VA_ARGS__)
+#define dbg_assert_failed(fmt, ...) [[unlikely]] dbg_assert_imp(DBG_SOURCE_FILE, __LINE__, fmt, ##__VA_ARGS__)
 
 /**
  * Use the @link dbg_assert @endlink function instead!

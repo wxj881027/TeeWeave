@@ -36,19 +36,35 @@ public:
 		dbg_assert(NumArgs > 0, "Expected at least one argument");
 		const char *pExecutablePath = ppArguments[0];
 
-		FindUserDirectory();
-		FindDataDirectory(pExecutablePath);
 		FindCurrentDirectory();
 		FindBinaryDirectory(pExecutablePath);
+#if defined(CONF_FAMILY_WINDOWS)
+		const bool ClientPaths = InitializationType == EInitializationType::CLIENT;
+#else
+		constexpr bool ClientPaths = false;
+#endif
+		if(ClientPaths)
+		{
+			// 从其他客户端目录启动时也只使用本安装的配置、资源与存档。
+			if(!m_aBinarydir[0] || str_length(m_aBinarydir) + sizeof("/storage.cfg") > sizeof(m_aBinarydir) ||
+				fs_storage_path("TeeWeave", m_aUserdir, sizeof(m_aUserdir)))
+				return false;
+			GetBinaryPath("data", m_aDatadir, sizeof(m_aDatadir));
+		}
+		else
+		{
+			FindUserDirectory();
+			FindDataDirectory(pExecutablePath);
+		}
 
-		if(!LoadPathsFromFile(pExecutablePath))
+		if(!LoadPathsFromFile(pExecutablePath, ClientPaths))
 		{
 			return false;
 		}
 
 		if(!m_NumPaths)
 		{
-			if(!AddDefaultPaths())
+			if(!AddDefaultPaths(ClientPaths))
 			{
 				return false;
 			}
@@ -126,11 +142,12 @@ public:
 		return Success;
 	}
 
-	bool LoadPathsFromFile(const char *pArgv0)
+	bool LoadPathsFromFile(const char *pArgv0, bool ClientPaths)
 	{
-		// check current directory
-		IOHANDLE File = io_open("storage.cfg", IOFLAG_READ);
-		if(!File)
+		char aConfig[IO_MAX_PATH_LENGTH];
+		const char *pConfig = ClientPaths ? GetBinaryPath("storage.cfg", aConfig, sizeof(aConfig)) : "storage.cfg";
+		IOHANDLE File = io_open(pConfig, IOFLAG_READ);
+		if(!File && !ClientPaths)
 		{
 			// check usable path in argv[0]
 			unsigned int Pos = ~0U;
@@ -157,6 +174,16 @@ public:
 			const char *pLineWithoutPrefix = str_startswith(pLine, "add_path ");
 			if(pLineWithoutPrefix)
 			{
+				char aResolved[IO_MAX_PATH_LENGTH];
+				if(ClientPaths && pLineWithoutPrefix[0] && pLineWithoutPrefix[0] != '$' && fs_is_relative_path(pLineWithoutPrefix))
+				{
+					if(str_length(m_aBinarydir) + str_length(pLineWithoutPrefix) + 2 > int(sizeof(aResolved)))
+						return false;
+					pLineWithoutPrefix = GetBinaryPath(pLineWithoutPrefix, aResolved, sizeof(aResolved));
+					// 部分解压工具会跳过空的存档目录。
+					if(!m_NumPaths && fs_makedir(pLineWithoutPrefix) != 0)
+						return false;
+				}
 				if(!AddPath(pLineWithoutPrefix) && !m_NumPaths)
 				{
 					log_error("storage", "failed to add path for the user directory");
@@ -172,7 +199,7 @@ public:
 		return true;
 	}
 
-	bool AddDefaultPaths()
+	bool AddDefaultPaths(bool ClientPaths)
 	{
 		log_info("storage", "using standard paths");
 		if(!AddPath("$USERDIR"))
@@ -181,7 +208,8 @@ public:
 			return false;
 		}
 		AddPath("$DATADIR");
-		AddPath("$CURRENTDIR");
+		if(!ClientPaths)
+			AddPath("$CURRENTDIR");
 		return true;
 	}
 
