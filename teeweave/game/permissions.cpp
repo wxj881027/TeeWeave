@@ -12,6 +12,8 @@ namespace
 const char *Explain(std::string_view Name, bool Chinese)
 {
 	// 风险说明来自客户端，不能让请求权限的 Mod 自己编写授权提示。
+	if(Name == "ui.manager")
+		return Chinese ? "接管插件页，读取已安装插件和公开参数，点击时可调参及开关普通脚本。仅信任可靠的页面。可用 tw_settings original 返回原版。" : "Show installed mods and their public options. A click on this page can edit options or switch ordinary scripts. Use tw_settings original to bypass.";
 	if(Name == "game.input")
 		return Chinese ? "在游戏操作期间读取按键和绑定动作。" : "Read keys and named bindings during gameplay.";
 	if(Name == "chat.send")

@@ -58,7 +58,7 @@ def zip_folder(folder, dest):
     print(dest, sha256(dest.read_bytes()).hexdigest(), flush=True)
 
 
-def package(build, api, out, archive, sdk_archive, wiki=False):
+def package(build, api, out, archive, sdk_archive, wiki=False, center=False):
     if ROOT not in build.parents or ROOT not in api.parents or build in out.parents:
         raise ValueError("构建与 API 必须来自工作区，输出目录不能位于构建目录内")
     if wiki:
@@ -129,6 +129,11 @@ def package(build, api, out, archive, sdk_archive, wiki=False):
         copy(src, sdk / "examples" / src.name)
         (mods / src.name).write_text("-- default=0\n" + source, encoding="utf-8", newline="\n")
 
+    if center:
+        if "manager.replace" not in docs:
+            raise ValueError("API 导出文件不含管理页支持")
+        copy(TW / "plugins/mod_center.luau", mods / "mod_center.luau")
+
     # 包内没有预授权、玩家配置、脚本私有数据或后端测试 DLL。
     if (out / "TeeWeave/policy").exists() or any((out / "save").iterdir()):
         raise ValueError("安装目录不干净")
@@ -147,5 +152,6 @@ if __name__ == "__main__":
     parser.add_argument("--zip", action="store_true")
     parser.add_argument("--sdk-zip", action="store_true", help="另行生成只含 SDK 的压缩包")
     parser.add_argument("--wiki", action="store_true", help="在 SDK 中附带可离线阅读的中文文档和教学示例")
+    parser.add_argument("--center", action="store_true", help="附带默认禁用、未授权的独立插件中心")
     options = parser.parse_args()
-    package(options.build.resolve(), options.api.resolve(), options.output.resolve(), options.zip, options.sdk_zip, options.wiki)
+    package(options.build.resolve(), options.api.resolve(), options.output.resolve(), options.zip, options.sdk_zip, options.wiki, options.center)

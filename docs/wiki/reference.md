@@ -140,6 +140,7 @@ F1 执行 `tw_api` 会生成你这份客户端实际加载的 `TeeWeave/api.md` 
 
 | 事件 | 槽位 | 参数与责任 |
 | --- | --- | --- |
+| `manager.replace` | manager | 管理页内容区，需要 `ui.manager`，参数见下节 |
 | `hud.replace` | hud | w、h。接管成功返回真，否则回原版 |
 | `scoreboard.replace` | scoreboard | w、h。仅在打开计分板时触发 |
 | `map.load` | map | 地图格数宽、高。准备就绪返回真 |
@@ -148,3 +149,21 @@ F1 执行 `tw_api` 会生成你这份客户端实际加载的 `TeeWeave/api.md` 
 | `map.unload` | map | 交还本轮地图的资源，允许部分初始化 |
 
 后端由启动时的原生接口创建。对应的接口和限制见 [渲染与底层扩展](rendering.md)。
+
+## 开发插件管理页
+
+在开头声明 `-- replaces=manager` 和 `-- permissions=ui.manager`。先判断 `weave.allowed("ui.manager")`，未获授权就跳过订阅。只在当前选中的管理器处理 `manager.replace` 事件时，以下服务可用。函数名省略了 `weave.` 前缀。
+
+回调依次收到 `w, h, mx, my, click, held, release, wheel, zh, dt, rows, states, focus, feedback`。宽高和指针坐标使用内容区本地单位。不可交互时指针为 -1，滚轮向上为正，`zh` 表示中文，`dt` 单位为秒。`focus` 是从原版页返回时建议选中的 ID，`feedback` 是宿主保存或导出的提示。返回 `true` 才能保留页面和请求，返回假或抛错都会退回原版。
+
+`rows` 是宿主搜索结果的一组行号。`states` 按所有行号列出状态，0 关闭、1 运行、2 停止、3 重启生效、4 重启停用。行号从 1 开始，只在本次回调有效。跨帧保留选中对象要用 ID。不要记录用户的搜索词，宿主只传入匹配结果。
+
+| 调用 | 返回与约定 |
+| --- | --- |
+| `manager.field(row, key)` | 字符串。支持 `id`、`name`、`version`、`runtime`、`requires`。不提供目录路径、私有存储或授权摘要 |
+| `manager.info(row)` | 数组依次为是否开启、标准参数数目、是否有自定义面板、能否直接开关、申请的权限总数。标记为 0 或 1 |
+| `manager.option(row, i)` | 第 i 项的当前值、最小值、最大值、默认值、选项数。选项数为 0 时画滑块 |
+| `manager.label(row, i, j)` | j 为 0 取标题，1 到选项数取对应选项文字 |
+| `manager.request(row, action, i, value)` | 布尔值表示是否进入待处理队列。`set` 需要参数编号和范围内的整数值。`reset`、`toggle`、`custom`、`details` 后面两项传 0 |
+
+参数编号同样从 1 开始。请求必须对应搜索结果中的有效目标，一次按下和松开最多发出一个请求。客户端等回调成功结束才实际执行，请在下一帧重新查询。`toggle` 适用于不要求额外权限且不替换组件的 Luau 插件，也允许页面停用自己。其他开关使用 `details` 转到原版页。`custom` 打开目标自己的绘制面板。

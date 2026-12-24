@@ -15,7 +15,6 @@ constexpr size_t MAX_SOURCE = 1024 * 1024;
 constexpr size_t MAX_STORAGE = 64 * 1024;
 constexpr size_t MAX_KEYS = 128;
 constexpr size_t MAX_POLICY = 4 * 1024 * 1024;
-constexpr size_t MAX_MODS = 512;
 
 bool Contains(const std::vector<std::string> &vItems, std::string_view Item)
 {

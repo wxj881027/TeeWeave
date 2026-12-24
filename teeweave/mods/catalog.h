@@ -33,6 +33,7 @@ private:
 class CCatalog
 {
 public:
+	static constexpr size_t MAX_MODS = 512;
 	static std::filesystem::path DefaultRoot();
 	explicit CCatalog(const std::filesystem::path &Root);
 	bool Refresh();

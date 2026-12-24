@@ -311,7 +311,7 @@ struct CPlatform::SImpl
 			}
 			Log(Mod.m_Id + " | " + State + " | " + Mod.m_Name);
 		}
-		for(const char *pSlot : {"hud", "scoreboard", "map", "backend"})
+		for(const char *pSlot : {"hud", "scoreboard", "map", "backend", "manager"})
 		{
 			const auto Id = m_Catalog.Selected(pSlot);
 			Log(std::string(pSlot) + " = " + (Id.empty() ? "original" : std::string(Id)));

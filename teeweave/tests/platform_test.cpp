@@ -1,3 +1,4 @@
+#include <core/mod_page.h>
 #include <core/platform.h>
 #include <mods/catalog.h>
 
@@ -58,6 +59,68 @@ struct CFixture
 		m_Platform.Pump();
 	}
 };
+
+void ManagerPage(const fs::path &Root)
+{
+	CFixture F(Root);
+	auto &P = F.m_Platform;
+	tw::CModPage Page(P);
+	F.Script("alpha", R"(
+weave.options.slider("width", "宽度", 50, 5, 100)
+weave.options.choice("style", "样式", 2, "圆|方")
+weave.on("options.changed", function(key, value) weave.test.add(value) end)
+)");
+	F.Script("beta", "-- permissions=secret.read\n");
+	F.Script("manager", R"(-- permissions=ui.manager
+-- replaces=manager
+if not weave.allowed("ui.manager") then return end
+local m = weave.manager
+assert(not pcall(m.field, 1, "name"))
+weave.on("manager.replace", function(w, h, x, y, click, held, up, wheel, zh, dt, rows, states, focus)
+	assert(#states == 3 and m.field(1, "id") == "alpha" and m.info(1)[2] == 2)
+	assert(m.label(1, 2, 1) == "圆" and m.label(1, 1, 0) == "宽度")
+	assert(m.option(1, 1)[4] == 50)
+	assert(not pcall(m.field, 1, "path") and not pcall(m.field, 2.5, "id"))
+	assert(not m.request(2, "toggle", 0, 0) and not m.request(1, "grant", 0, 0))
+	assert(not m.request(1, "set", 1, 101) and not m.request(1, "set", 1, 6.5))
+	assert(m.request(1, "set", 1, 71) == (up and rows[1] == 1))
+	if up and rows[1] == 1 then assert(not m.request(1, "toggle", 0, 0)) end
+	if focus == "crash" then error("page fault") end
+	return focus ~= "skip"
+end)
+)");
+	P.Start();
+	CHECK(!Page.Provider());
+	const auto Digest = P.Catalog().Find("manager")->m_Digest;
+	CHECK(P.Permission("manager", Digest, "ui.manager", true));
+	P.Pump();
+	CHECK(Page.Provider() && std::string_view(Page.Provider()) == "manager");
+	const double aStates[] = {1, 1, 1};
+	const double aRows[] = {1, 2, 3};
+	tw::SPageFrame Frame;
+	Frame.m_States = aStates;
+	Frame.m_Rows = aRows;
+	tw::CModPage::SAction Action;
+	using EAction = tw::CModPage::EAction;
+	CHECK(Page.Render(Frame, Action) && Action.m_Type == EAction::NONE);
+	Frame.m_Released = true;
+	Frame.m_Rows = Frame.m_Rows.subspan(1);
+	CHECK(Page.Render(Frame, Action) && Action.m_Type == EAction::NONE);
+	Frame.m_Rows = aRows;
+	CHECK(Page.Render(Frame, Action) && Action.m_Type == EAction::SET);
+	CHECK(Action.m_Id == "alpha" && Action.m_Key == "width" && Action.m_Value == 71 && F.m_Result == 0);
+	CHECK(P.SetOption(Action.m_Id, Action.m_Key, Action.m_Value) && F.m_Result == 71);
+	Frame.m_pFocus = "skip";
+	CHECK(!Page.Render(Frame, Action) && Action.m_Type == EAction::NONE);
+	CHECK(P.Permission("manager", Digest, "ui.manager", false));
+	P.Pump();
+	CHECK(!Page.Provider() && !Page.Render(Frame, Action));
+	CHECK(P.Permission("manager", Digest, "ui.manager", true));
+	P.Pump();
+	Frame.m_pFocus = "crash";
+	CHECK(!Page.Render(Frame, Action) && Action.m_Type == EAction::NONE);
+	CHECK(!Page.Provider() && P.Active("alpha") && F.m_Result == 71);
+}
 
 void PlayerOptions(const fs::path &Root)
 {
@@ -451,6 +514,7 @@ int main(int argc, char **argv)
 		const auto Root = fs::current_path() / "tmp" / "tests" /
 			("platform-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 		CHECK(fs::create_directories(Root));
+		ManagerPage(Root / "manager");
 		PlayerOptions(Root / "options");
 		OptionsStorageAndFailures(Root / "options_storage");
 		IsolationAndReload(Root / "isolation");
