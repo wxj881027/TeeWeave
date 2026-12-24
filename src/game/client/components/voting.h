@@ -22,6 +22,7 @@ class CVoting : public CComponent
 	char m_aDescription[VOTE_DESC_LENGTH];
 	char m_aReason[VOTE_REASON_LENGTH];
 	int m_Voted;
+	bool m_Submitted = false;
 	int m_Yes, m_No, m_Pass, m_Total;
 	bool m_ReceivingOptions;
 
@@ -59,6 +60,7 @@ public:
 	int SecondsLeft() const;
 	bool IsVoting() const { return m_Closetime != 0; }
 	int TakenChoice() const { return m_Voted; }
+	bool Submitted() const { return m_Submitted || m_Voted != 0; }
 	const char *VoteDescription() const { return m_aDescription; }
 	const char *VoteReason() const { return m_aReason; }
 	bool IsReceivingOptions() const { return m_ReceivingOptions; }

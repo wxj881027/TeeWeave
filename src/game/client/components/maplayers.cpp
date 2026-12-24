@@ -124,5 +124,11 @@ void CMapLayers::OnRender()
 	}
 	// 热重载、禁用或回调失败后，在首次需要时重建原版资源。
 	EnsureRenderer();
-	m_MapRenderer.Render(m_Params);
+	auto Params = m_Params;
+	if(this == &GameClient()->m_MapLayersBackground || this == &GameClient()->m_MapLayersForeground)
+	{
+		Params.m_SkipDetail = GameClient()->m_pTeeWeave->Skip(tw::EFilter::DETAIL);
+		Params.m_SkipQuads = GameClient()->m_pTeeWeave->Skip(tw::EFilter::QUADS);
+	}
+	m_MapRenderer.Render(Params);
 }

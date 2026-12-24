@@ -31,8 +31,17 @@ vec2 ClampVel(int MoveRestriction, vec2 Vel);
 typedef bool (*CALLBACK_SWITCHACTIVE)(unsigned char Number, void *pUser);
 struct CAntibotMapData;
 
+namespace tw
+{
+class CPractice;
+class CPreview;
+}
+
 class CCollision
 {
+	// 练习世界只借用只读图层，独立复制可写的碰撞格和门数据。
+	friend class tw::CPractice;
+	friend class tw::CPreview;
 public:
 	CCollision();
 	~CCollision();

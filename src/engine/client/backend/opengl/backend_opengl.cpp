@@ -175,6 +175,12 @@ void CCommandProcessorFragment_OpenGL::SetState(const CCommandBuffer::SState &St
 	// screen mapping
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
+	const vec4 &V = State.m_ViewBasis;
+	if(V != vec4(1.f, 0.f, 0.f, 1.f))
+	{
+		const float aView[] = {V.x, -V.z, 0, 0, -V.y, V.w, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+		glMultMatrixf(aView);
+	}
 	glOrtho(State.m_ScreenTL.x, State.m_ScreenBR.x, State.m_ScreenBR.y, State.m_ScreenTL.y, -10.0f, 10.f);
 #endif
 }
@@ -1289,10 +1295,11 @@ void CCommandProcessorFragment_OpenGL2::SetState(const CCommandBuffer::SState &S
 		}
 	}
 
-	if(pProgram->m_LastScreenTL != State.m_ScreenTL || pProgram->m_LastScreenBR != State.m_ScreenBR)
+	if(pProgram->m_LastScreenTL != State.m_ScreenTL || pProgram->m_LastScreenBR != State.m_ScreenBR || pProgram->m_LastViewBasis != State.m_ViewBasis)
 	{
 		pProgram->m_LastScreenTL = State.m_ScreenTL;
 		pProgram->m_LastScreenBR = State.m_ScreenBR;
+		pProgram->m_LastViewBasis = State.m_ViewBasis;
 
 		// screen mapping
 		// orthographic projection matrix
@@ -1307,6 +1314,7 @@ void CCommandProcessorFragment_OpenGL2::SetState(const CCommandBuffer::SState &S
 			0,
 			-((State.m_ScreenTL.y + State.m_ScreenBR.y) / (State.m_ScreenTL.y - State.m_ScreenBR.y)),
 		};
+		State.ApplyView(m[0], m[1], m[3], m[4], m[5], m[7], true);
 
 		// transpose bcs of column-major order of opengl
 		glUniformMatrix4x2fv(pProgram->m_LocPos, 1, true, (float *)&m);

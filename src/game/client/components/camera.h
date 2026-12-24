@@ -98,6 +98,7 @@ public:
 
 	void SetZoom(float Target, int Smoothness, bool IsUser);
 	bool ZoomAllowed() const;
+	float LimitZoom(float Zoom);
 
 	int Deadzone() const;
 	int FollowFactor() const;

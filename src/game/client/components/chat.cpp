@@ -149,6 +149,7 @@ void CChat::Reset()
 	m_ServerCommandsNeedSorting = false;
 	m_aCurrentInputText[0] = '\0';
 	DisableMode();
+	m_aaSuspendedDrafts[0][0] = m_aaSuspendedDrafts[1][0] = 0;
 	m_vServerCommands.clear();
 	std::fill(std::begin(m_aLastSoundPlayed), std::end(m_aLastSoundPlayed), 0);
 }
@@ -176,16 +177,26 @@ void CChat::ConSayTeam(IConsole::IResult *pResult, void *pUserData)
 
 void CChat::ConChat(IConsole::IResult *pResult, void *pUserData)
 {
+	auto &Chat = *static_cast<CChat *>(pUserData);
+	const bool Opening = !Chat.IsActive();
 	const char *pMode = pResult->GetString(0);
 	if(str_comp(pMode, "all") == 0)
-		((CChat *)pUserData)->EnableMode(0);
+		Chat.EnableMode(0);
 	else if(str_comp(pMode, "team") == 0)
-		((CChat *)pUserData)->EnableMode(1);
+		Chat.EnableMode(1);
 	else
 		log_error("chat", "expected all or team as mode");
 
-	if(pResult->GetString(1)[0] || g_Config.m_ClChatReset)
-		((CChat *)pUserData)->m_Input.Set(pResult->GetString(1));
+	const char *pPrefill = pResult->GetString(1);
+	if(Opening && Chat.IsActive() && !pPrefill[0] && Chat.m_aaSuspendedDrafts[Chat.m_Mode == MODE_TEAM][0])
+	{
+		// 只有再次打开同一频道时恢复。带预填内容的绑定保留优先权。
+		auto &aDraft = Chat.m_aaSuspendedDrafts[Chat.m_Mode == MODE_TEAM];
+		Chat.m_Input.Set(aDraft);
+		aDraft[0] = 0;
+	}
+	else if(pPrefill[0] || g_Config.m_ClChatReset)
+		Chat.m_Input.Set(pPrefill);
 }
 
 void CChat::ConShowChat(IConsole::IResult *pResult, void *pUserData)
@@ -557,6 +568,18 @@ void CChat::EnableMode(int Team)
 	}
 }
 
+void CChat::SuspendInput()
+{
+	if(!IsActive() || !m_Input.IsActive() || Input()->HasComposition())
+		return;
+	// 宿主独占草稿。插件不能读到文字，不能提交消息，也不能接管其他编辑框。
+	str_copy(m_aaSuspendedDrafts[m_Mode == MODE_TEAM], m_Input.GetString());
+	DisableMode();
+	m_Input.Clear();
+	m_pHistoryEntry = nullptr;
+	m_EditingNewLine = true;
+}
+
 void CChat::DisableMode()
 {
 	if(m_Mode != MODE_NONE)
@@ -587,6 +610,16 @@ void CChat::OnMessage(int MsgType, void *pRawMsg)
 			AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
 		*/
 
+		if(pMsg->m_ClientId == SERVER_MSG)
+			GameClient()->m_pTeeWeave->Invite(pMsg->m_pMessage);
+		else if(pMsg->m_Team == 0 && pMsg->m_ClientId >= 0 && pMsg->m_ClientId < MAX_CLIENTS &&
+			GameClient()->m_pTeeWeave->Platform().Listening("chat.mention"))
+		{
+			const int Local = GameClient()->m_Snap.m_LocalClientId;
+			if(Local >= 0 && Local < MAX_CLIENTS && Local != pMsg->m_ClientId && GameClient()->m_aClients[Local].m_aName[0] &&
+				LineShouldHighlight(pMsg->m_pMessage, GameClient()->m_aClients[Local].m_aName))
+				GameClient()->m_pTeeWeave->Mention(pMsg->m_ClientId);
+		}
 		AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
 
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK &&
@@ -688,6 +721,12 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 					  (GameClient()->m_Snap.m_LocalClientId != ClientId && g_Config.m_ClShowChatTeamMembersOnly && GameClient()->IsOtherTeam(ClientId) && GameClient()->m_Teams.Team(GameClient()->m_Snap.m_LocalClientId) != TEAM_FLOCK) ||
 					  (GameClient()->m_Snap.m_LocalClientId != ClientId && GameClient()->m_aClients[ClientId].m_Foe))))
 		return;
+
+	std::string Masked;
+	if(Team == 0 && ClientId >= 0 && GameClient()->m_pTeeWeave->Filter(ClientId, pLine, Masked))
+		return;
+	if(!Masked.empty())
+		pLine = Masked.data();
 
 	// trim right and set maximum length to 256 utf8-characters
 	int Length = 0;

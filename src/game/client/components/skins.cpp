@@ -18,6 +18,7 @@
 
 #include <generated/client_data.h>
 
+#include <game/bridge.h>
 #include <game/client/gameclient.h>
 #include <game/localization.h>
 
@@ -421,6 +422,9 @@ void CSkins::LoadSkinFinish(CSkinContainer *pSkinContainer, const CSkinLoadData 
 	Skin.m_OriginalSkin.m_BodyOutline = Graphics()->LoadSpriteTexture(Data.m_Info, std::nullopt, &g_pData->m_aSprites[SPRITE_TEE_BODY_OUTLINE]);
 	Skin.m_OriginalSkin.m_Feet = Graphics()->LoadSpriteTexture(Data.m_Info, std::nullopt, &g_pData->m_aSprites[SPRITE_TEE_FOOT]);
 	Skin.m_OriginalSkin.m_FeetOutline = Graphics()->LoadSpriteTexture(Data.m_Info, std::nullopt, &g_pData->m_aSprites[SPRITE_TEE_FOOT_OUTLINE]);
+	auto &Masks = GameClient()->m_pTeeWeave->m_OutlineMasks;
+	Masks.Capture(Graphics(), Skin.m_OriginalSkin.m_Body, Data.m_Info, g_pData->m_aSprites[SPRITE_TEE_BODY_OUTLINE]);
+	Masks.Capture(Graphics(), Skin.m_OriginalSkin.m_Feet, Data.m_Info, g_pData->m_aSprites[SPRITE_TEE_FOOT_OUTLINE]);
 	Skin.m_OriginalSkin.m_Hands = Graphics()->LoadSpriteTexture(Data.m_Info, std::nullopt, &g_pData->m_aSprites[SPRITE_TEE_HAND]);
 	Skin.m_OriginalSkin.m_HandsOutline = Graphics()->LoadSpriteTexture(Data.m_Info, std::nullopt, &g_pData->m_aSprites[SPRITE_TEE_HAND_OUTLINE]);
 	for(size_t i = 0; i < std::size(Skin.m_OriginalSkin.m_aEyes); ++i)
@@ -576,6 +580,9 @@ void CSkins::UpdateUnloadSkins(CSkinLoadingStats &Stats)
 		}
 		if(pSkinContainer->m_State == CSkinContainer::EState::LOADED)
 		{
+			auto &Masks = GameClient()->m_pTeeWeave->m_OutlineMasks;
+			Masks.Forget(Graphics(), pSkinContainer->m_pSkin->m_OriginalSkin.m_Body);
+			Masks.Forget(Graphics(), pSkinContainer->m_pSkin->m_OriginalSkin.m_Feet);
 			pSkinContainer->m_pSkin->m_OriginalSkin.Unload(Graphics());
 			pSkinContainer->m_pSkin->m_ColorableSkin.Unload(Graphics());
 			pSkinContainer->m_pSkin = nullptr;
@@ -692,6 +699,9 @@ void CSkins::Refresh(TSkinLoadedCallback &&SkinLoadedCallback)
 		}
 		if(pSkinContainer->m_pSkin)
 		{
+			auto &Masks = GameClient()->m_pTeeWeave->m_OutlineMasks;
+			Masks.Forget(Graphics(), pSkinContainer->m_pSkin->m_OriginalSkin.m_Body);
+			Masks.Forget(Graphics(), pSkinContainer->m_pSkin->m_OriginalSkin.m_Feet);
 			pSkinContainer->m_pSkin->m_OriginalSkin.Unload(Graphics());
 			pSkinContainer->m_pSkin->m_ColorableSkin.Unload(Graphics());
 		}
@@ -845,6 +855,17 @@ const CSkins::CSkinContainer *CSkins::FindContainerImpl(const char *pName)
 	}
 	ExistingSkin->second->RequestLoad();
 	return ExistingSkin->second.get();
+}
+
+const CSkin *CSkins::RequestLocalSkin(const char *pName)
+{
+	// 只复用游戏扫描到的本地皮肤容器。FindContainerImpl 会为未命中的名称创建下载任务。
+	auto It = m_Skins.find(pName);
+	if(It == m_Skins.end() || It->second->Type() != CSkinContainer::EType::LOCAL)
+		return nullptr;
+	auto &Container = *It->second;
+	Container.RequestLoad();
+	return Container.State() == CSkinContainer::EState::LOADED ? Container.Skin().get() : nullptr;
 }
 
 const CSkin *CSkins::FindOrNullptr(const char *pName)

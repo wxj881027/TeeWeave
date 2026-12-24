@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>TeeWeave · 插件目录</title>
+<style>
+:root{--ink:#152d30;--soft:#536966;--edge:#d7dfd9;--paper:#fbfcf8;--moss:#146f58}
+*{box-sizing:border-box}
+body{margin:0;background:#f0f3ed;color:var(--ink);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif}
+main{max-width:1180px;padding:38px 32px 76px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:22px;margin:0 0 20px}
+header div{min-width:0}
+.word{display:flex;align-items:center;gap:12px;font:700 17px system-ui;letter-spacing:-.04em}
+.word svg{width:34px;height:34px}
+.word span{font:500 12px "Microsoft YaHei UI";padding:3px 10px;border:1px solid var(--edge);border-radius:5px;color:var(--soft);letter-spacing:.05em}
+h1{font-size:clamp(28px,4vw,41px);letter-spacing:-.04em;line-height:1.3;margin:23px 0 7px}
+p{margin:6px 0 14px}
+header p{color:var(--soft);margin:0}
+a{color:#136b58;text-underline-offset:3px}
+a.pack{display:inline-flex;gap:12px;align-items:center;background:var(--ink);color:white;border-radius:9px;padding:13px 18px;text-decoration:none;white-space:nowrap}
+a.pack:hover{background:var(--moss)}
+details.help{background:#e3eee5;border:1px solid #ccddcf;margin-bottom:22px;border-radius:10px}
+.help summary{padding:12px 17px;cursor:pointer;color:#215441;font-weight:700}
+.help ol{margin:0;padding:0 28px 16px 42px}
+.help li{margin-bottom:6px}
+form{display:grid;grid-template-columns:minmax(170px,1fr) repeat(3,minmax(115px,auto)) auto;gap:8px}
+input,select,button{min-width:0;font:inherit;color:inherit;padding:10px 13px;background:var(--paper);border:1px solid #c7d3ca;border-radius:8px}
+button,select{cursor:pointer}
+:focus-visible{outline:3px solid #38a47e;outline-offset:3px}
+button:hover{border-color:var(--moss)}
+.result{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px;font-size:13px;color:var(--soft);flex-wrap:wrap}
+strong#shown{font-size:15px;color:var(--ink)}
+section{border-radius:12px;border:1px solid var(--edge);background:var(--paper)}
+.row{display:grid;grid-template-columns:minmax(220px,1.3fr) 100px minmax(180px,2fr) 100px 16px;gap:15px;align-items:center;padding:19px 20px;list-style:none;cursor:pointer}
+.row::-webkit-details-marker{display:none}
+.row small{display:block;color:var(--soft);font:13px/1.55 Consolas,monospace;overflow-wrap:anywhere;margin-top:4px}
+section details+details{border-top:1px solid var(--edge)}
+.row:hover,details[open] .row{background:#e9f2eb}
+.row:hover strong{text-decoration:underline;text-underline-offset:4px}
+.row:after{content:"+";justify-self:end;font:22px/1 system-ui;color:var(--moss)}
+details[open]>.row:after{content:"−"}
+.row strong{font-size:16px;line-height:1.4}
+.kind{justify-self:start;border-radius:6px;background:#e5ece8;color:#355f59;padding:3px 9px;font-size:13px}
+.desc{font-size:14px;color:#384d4c}
+.ask,.free{color:#945028;justify-self:end;font-size:13px}
+.free{color:var(--moss)}
+.more{padding:18px 22px 22px;overflow-wrap:anywhere;border-top:1px solid var(--edge);background:white}
+.more h3{font-size:15px;margin:18px 0 7px}
+.more ul{margin:0;padding-left:22px}
+.more p:last-child{margin-bottom:0}
+code{background:#edf2ed;color:#204b47;border-radius:4px;padding:2px 6px;font:14px/1.75 Consolas,monospace;user-select:all;overflow-wrap:anywhere}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.actions a{font-weight:bold;margin-left:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 10px;text-align:left;border:1px solid var(--edge)}
+th{background:#f2f5f2}
+td:nth-child(2){color:var(--moss);font-weight:bold}
+footer{color:var(--soft);margin-top:24px;font-size:13px}
+#none{text-align:center;padding:44px}
+[hidden]{display:none!important}
+@media(max-width:880px){
+main{padding:26px 18px 50px}
+form{grid-template-columns:repeat(3,1fr) auto}
+input{grid-column:1/-1}
+.row{grid-template-columns:1fr auto auto 16px;gap:8px 12px;padding:15px 16px}
+.desc{grid-area:2/1/3/-1}
+}
+@media(max-width:610px){
+header{align-items:start;flex-direction:column;gap:16px}
+form{grid-template-columns:1fr 1fr}
+.row{grid-template-columns:1fr auto 16px}
+.kind{grid-area:2/1/3/2}
+.ask,.free{grid-area:2/2/3/4}
+.desc{grid-area:3/1/4/-1}
+.row:after{grid-column:3}
+.more{padding:14px}
+.actions a{margin-left:0}
+td,th{padding:5px}
+.result small{overflow-wrap:anywhere}
+}
+</style>
+<main>
+<header>
+<div>
+<div class="word"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#153936"/><path d="M7 9H29M12 10V26L24 15V27" fill="none" stroke="#92e0b0" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></svg>TeeWeave <span>离线目录</span></div>
+<h1>选择你的插件</h1>
+<p>共 @COUNT@ 个独立插件，来自 @BRANDS@ 个客户端。首次安装默认关闭，点击条目查看参数和授权说明。</p>
+</div>
+@ALL@
+</header>
+<details class="help">
+<summary>第一次安装怎么做？</summary>
+<ol>
+<li>准备配套的 Windows 开发客户端。选一个独立包，或者直接用总包。两者内容相同，请避免同一 ID 出现两次。</li>
+<li>把压缩包里的 <code>TeeWeave</code> 文件夹解压到 <code>TeeWeave.exe</code> 所在目录。脚本应当直接位于 <code>TeeWeave/mods/</code>。更新前备份自己改过的文件。</li>
+<li>打开客户端，按 F1 输入 <code>tw_scan</code>，再输入 <code>tw_settings original</code>。启用想用的插件，进入「查看并授权」逐项核对。未批准的能力不会生效。</li>
+<li>打开「选项」调参。先在本地服逐个试用。不同插件同时要求相反的方向或镜头时，宿主会保留原值。可以叠加的绘制仍会分别出现。</li>
+<li>停用后不会撤回已经发出的操作。移除前撤销权限，再退出客户端并移走对应的单个脚本。先前的私有存储会保留。</li>
+</ol>
+</details>
+<form id="filter" role="search">
+<input type="search" id="q" placeholder="搜索名称、原配置、动作或 ID" aria-label="查找插件">
+<select id="brand" aria-label="来源"><option value="">全部来源</option>@SOURCE@</select>
+<select id="kind" aria-label="分类"><option value="">全部分类</option>@CATS@</select>
+<select id="perm" aria-label="权限"><option value="">全部权限</option><option value="no">无额外权限</option><option value="yes">涉及授权</option>@PERMS@</select>
+<button type="reset">重置</button>
+</form>
+<div class="result"><strong id="shown" aria-live="polite">全部 @COUNT@ 项</strong><small>配套构建 @BUILD@</small></div>
+<section aria-label="插件">
+@CARDS@
+<p id="none" hidden>没有匹配项，请更换关键词或重置筛选。</p>
+</section>
+<footer>所有功能通过 TeeWeave 实现。来源前缀用于标明参考的客户端，与原项目的功能、参数和适用范围可能有差异。脚本说明还保存在每个包的 TeeWeave/plugin-guides/ 目录。</footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const form = byId("filter");
+const rows = Array.from(document.querySelectorAll("section details"), node => ({
+    node, meta:node.dataset, text:node.textContent.toLowerCase()
+}));
+function apply() {
+    const words = byId("q").value.toLowerCase().trim().split(/\s+/);
+    const source = byId("brand").value, kind = byId("kind").value, access = byId("perm").value;
+    let count=0;
+    for(const {node,meta,text} of rows) {
+        const visible = (!source || meta.brand===source) && (!kind || meta.kind===kind)
+           && (!access || meta.perm.split(" ").includes(access)) && words.every(w=>text.includes(w));
+        node.hidden = !visible;
+        if(visible) count++;
+    }
+    byId("shown").textContent = count+" / "+rows.length+" 项";
+    byId("none").hidden = count!==0;
+}
+form.addEventListener("input",apply);
+form.addEventListener("submit",e=>e.preventDefault());
+form.addEventListener("reset",()=>setTimeout(apply,0));
+apply();
+</script>
+</html>

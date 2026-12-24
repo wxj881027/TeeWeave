@@ -195,6 +195,23 @@ public:
 		int m_Texture;
 		SPoint m_ScreenTL;
 		SPoint m_ScreenBR;
+		vec4 m_ViewBasis{1.f, 0.f, 0.f, 1.f};
+
+		// 精灵会改变自身命令的屏幕矩形，因此要在最终正交投影上左乘，包含平移列。
+		void ApplyView(float &XX, float &XY, float &TX, float &YX, float &YY, float &TY, bool FlipY) const
+		{
+			if(m_ViewBasis == vec4(1.f, 0.f, 0.f, 1.f))
+				return;
+			const float A = m_ViewBasis.x, B = FlipY ? -m_ViewBasis.y : m_ViewBasis.y;
+			const float C = FlipY ? -m_ViewBasis.z : m_ViewBasis.z, D = m_ViewBasis.w;
+			const float X = TX, Y = TY;
+			XY = B * YY;
+			YX = C * XX;
+			XX *= A;
+			YY *= D;
+			TX = A * X + B * Y;
+			TY = C * X + D * Y;
+		}
 
 		// clip
 		bool m_ClipEnable;
@@ -928,6 +945,7 @@ public:
 	const TTwGraphicsGpuList &GetGpus() const override;
 
 	void MapScreen(const CScreenRect &ScreenRect) override;
+	void SetViewBasis(vec4 Basis) override { m_State.m_ViewBasis = Basis; }
 	CScreenRect GetScreen() const override;
 	bool BeginExtensionDraw() override;
 	void EndExtensionDraw() override;

@@ -13,6 +13,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/bridge.h>
 #include <game/client/animstate.h>
 #include <game/client/components/camera.h>
 #include <game/client/components/controls.h>
@@ -649,6 +650,7 @@ void CHud::RenderCursor()
 	}
 
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
+	TargetPos = GameClient()->m_pTeeWeave->ProjectCursor(TargetPos, Center);
 	Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpriteWeaponCursors[CurWeapon]);
 	Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_aCursorOffset[CurWeapon], TargetPos.x, TargetPos.y);
 }

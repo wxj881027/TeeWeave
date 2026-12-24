@@ -16,6 +16,7 @@
 #include <generated/protocol7.h>
 
 #include <game/mapitems.h>
+#include <game/paint.h>
 
 #include <cmath>
 
@@ -253,12 +254,20 @@ void CRenderTools::GetRenderTeeOffsetToRenderedTee(const CAnimState *pAnim, cons
 	TeeOffsetToMid.y = -MidOfRendered;
 }
 
-void CRenderTools::RenderTee(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, float Alpha) const
+void CRenderTools::RenderTee(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, float Alpha, const tw::SPaint *pPaint) const
 {
-	if(pInfo->m_aSixup[g_Config.m_ClDummy].PartTexture(protocol7::SKINPART_BODY).IsValid())
-		RenderTee7(pAnim, pInfo, Emote, Dir, Pos, Alpha);
+	const bool Seven = pInfo->m_aSixup[g_Config.m_ClDummy].PartTexture(protocol7::SKINPART_BODY).IsValid();
+	if(pPaint && pPaint->m_Width > 0.f && Alpha > 0.f)
+	{
+		float BodyScale = pInfo->m_Size / 64.f;
+		if(!Seven)
+			GetRenderTeeBodyScale(pInfo->m_Size, BodyScale);
+		pPaint->Contour(Graphics(), pAnim, pInfo, Dir, Pos, BodyScale * 64.f, Alpha);
+	}
+	if(Seven)
+		RenderTee7(pAnim, pInfo, Emote, Dir, Pos, Alpha, pPaint);
 	else
-		RenderTee6(pAnim, pInfo, Emote, Dir, Pos, Alpha);
+		RenderTee6(pAnim, pInfo, Emote, Dir, Pos, Alpha, pPaint);
 
 	Graphics()->SetColor(1.f, 1.f, 1.f, 1.f);
 	Graphics()->QuadsSetRotation(0);
@@ -272,10 +281,11 @@ void CRenderTools::RenderIdleTeeAtCenter(const CTeeRenderInfo *pInfo, vec2 Cente
 	RenderTee(pIdleState, pInfo, Emote, Dir, Center + vec2(0.0f, OffsetToMid.y), Alpha);
 }
 
-void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, float Alpha) const
+void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, float Alpha, const tw::SPaint *pPaint) const
 {
 	vec2 Direction = Dir;
 	vec2 Position = Pos;
+	const int BodyFlags = pPaint && pPaint->m_FlipBody ? IGraphics::SPRITE_FLAG_FLIP_X : 0;
 	const bool IsBot = pInfo->m_aSixup[g_Config.m_ClDummy].m_BotTexture.IsValid();
 
 	// first pass we draw the outline
@@ -329,7 +339,7 @@ void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 					Graphics()->QuadsBegin();
 					Graphics()->QuadsSetRotation(pAnim->GetBody()->m_Angle * pi * 2);
 					Graphics()->SetColor(pInfo->m_aSixup[g_Config.m_ClDummy].m_aColors[protocol7::SKINPART_DECORATION].WithAlpha(Alpha));
-					Graphics()->SelectSprite7(OutLine ? client_data7::SPRITE_TEE_DECORATION_OUTLINE : client_data7::SPRITE_TEE_DECORATION);
+					Graphics()->SelectSprite7(OutLine ? client_data7::SPRITE_TEE_DECORATION_OUTLINE : client_data7::SPRITE_TEE_DECORATION, BodyFlags);
 					Item = BodyItem;
 					Graphics()->QuadsDraw(&Item, 1);
 					Graphics()->QuadsEnd();
@@ -343,12 +353,14 @@ void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 				if(OutLine)
 				{
 					Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
-					Graphics()->SelectSprite7(client_data7::SPRITE_TEE_BODY_OUTLINE);
+					Graphics()->SelectSprite7(client_data7::SPRITE_TEE_BODY_OUTLINE, BodyFlags);
 				}
 				else
 				{
 					Graphics()->SetColor(pInfo->m_aSixup[g_Config.m_ClDummy].m_aColors[protocol7::SKINPART_BODY].WithAlpha(Alpha));
-					Graphics()->SelectSprite7(client_data7::SPRITE_TEE_BODY);
+					if(pPaint && pPaint->m_Colored)
+						pPaint->m_Body.SetCorners(Graphics(), Alpha);
+					Graphics()->SelectSprite7(client_data7::SPRITE_TEE_BODY, BodyFlags);
 				}
 				Item = BodyItem;
 				Graphics()->QuadsDraw(&Item, 1);
@@ -363,7 +375,7 @@ void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 					Graphics()->QuadsSetRotation(pAnim->GetBody()->m_Angle * pi * 2);
 					ColorRGBA MarkingColor = pInfo->m_aSixup[g_Config.m_ClDummy].m_aColors[protocol7::SKINPART_MARKING];
 					Graphics()->SetColor(MarkingColor.r * MarkingColor.a, MarkingColor.g * MarkingColor.a, MarkingColor.b * MarkingColor.a, MarkingColor.a * Alpha);
-					Graphics()->SelectSprite7(client_data7::SPRITE_TEE_MARKING);
+					Graphics()->SelectSprite7(client_data7::SPRITE_TEE_MARKING, BodyFlags);
 					Item = BodyItem;
 					Graphics()->QuadsDraw(&Item, 1);
 					Graphics()->QuadsEnd();
@@ -378,7 +390,7 @@ void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 					Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
 					for(int t = 0; t < 2; t++)
 					{
-						Graphics()->SelectSprite7(t == 0 ? client_data7::SPRITE_TEE_BODY_SHADOW : client_data7::SPRITE_TEE_BODY_UPPER_OUTLINE);
+						Graphics()->SelectSprite7(t == 0 ? client_data7::SPRITE_TEE_BODY_SHADOW : client_data7::SPRITE_TEE_BODY_UPPER_OUTLINE, BodyFlags);
 						Item = BodyItem;
 						Graphics()->QuadsDraw(&Item, 1);
 					}
@@ -421,6 +433,8 @@ void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 
 					float EyeScale = BaseSize * 0.60f;
 					float h = Emote == EMOTE_BLINK ? BaseSize * 0.15f / 2.0f : EyeScale / 2.0f;
+					if(pPaint)
+						h *= pPaint->m_Eyes;
 					vec2 Offset = vec2(Direction.x * 0.125f, -0.05f + Direction.y * 0.10f) * BaseSize;
 					IGraphics::CQuadItem QuadItem(BodyPos.x + Offset.x, BodyPos.y + Offset.y, EyeScale, h);
 					Graphics()->QuadsDraw(&QuadItem, 1);
@@ -491,7 +505,7 @@ void CRenderTools::RenderTee7(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 	}
 }
 
-void CRenderTools::RenderTee6(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, float Alpha) const
+void CRenderTools::RenderTee6(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, float Alpha, const tw::SPaint *pPaint) const
 {
 	vec2 Direction = Dir;
 	vec2 Position = Pos;
@@ -518,7 +532,13 @@ void CRenderTools::RenderTee6(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 				float BodyScale;
 				GetRenderTeeBodyScale(BaseSize, BodyScale);
 				Graphics()->TextureSet(OutLine == 1 ? pSkinTextures->m_BodyOutline : pSkinTextures->m_Body);
-				Graphics()->RenderQuadContainerAsSprite(m_TeeQuadContainerIndex, OutLine, BodyPos.x, BodyPos.y, BodyScale, BodyScale);
+				if(!OutLine && pPaint && pPaint->m_Colored)
+				{
+					pPaint->Body(Graphics(), BodyPos, BodyScale * 64.f, pAnim->GetBody()->m_Angle * pi * 2, Alpha);
+					Graphics()->SetColor(pInfo->m_ColorBody.WithAlpha(Alpha));
+				}
+				else
+					Graphics()->RenderQuadContainerAsSprite(m_TeeQuadContainerIndex, OutLine, BodyPos.x, BodyPos.y, pPaint && pPaint->m_FlipBody ? -BodyScale : BodyScale, BodyScale);
 
 				// draw eyes
 				if(Pass == 1)
@@ -552,6 +572,8 @@ void CRenderTools::RenderTee6(const CAnimState *pAnim, const CTeeRenderInfo *pIn
 
 					float EyeScale = BaseSize * 0.40f;
 					float h = Emote == EMOTE_BLINK ? BaseSize * 0.15f : EyeScale;
+					if(pPaint)
+						h *= pPaint->m_Eyes;
 					float EyeSeparation = (0.075f - 0.010f * absolute(Direction.x)) * BaseSize;
 					vec2 Offset = vec2(Direction.x * 0.125f, -0.05f + Direction.y * 0.10f) * BaseSize;
 

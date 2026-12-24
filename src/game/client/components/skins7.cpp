@@ -21,6 +21,9 @@
 #include <engine/shared/protocol7.h>
 #include <engine/storage.h>
 
+#include <generated/client_data7.h>
+
+#include <game/bridge.h>
 #include <game/client/gameclient.h>
 #include <game/localization.h>
 
@@ -161,6 +164,11 @@ bool CSkins7::LoadSkinPart(int PartType, const char *pName, int DirType)
 	}
 	str_copy(Part.m_aName, pName, std::min(PartNameSize + 1, sizeof(Part.m_aName)));
 	Part.m_OriginalTexture = Graphics()->LoadTextureRaw(Info, 0, aFilename);
+	if(PartType == protocol7::SKINPART_BODY || PartType == protocol7::SKINPART_FEET)
+	{
+		const int Sprite = PartType == protocol7::SKINPART_BODY ? client_data7::SPRITE_TEE_BODY_OUTLINE : client_data7::SPRITE_TEE_FOOT_OUTLINE;
+		GameClient()->m_pTeeWeave->m_OutlineMasks.Capture(Graphics(), Part.m_OriginalTexture, Info, client_data7::g_pData->m_aSprites[Sprite]);
+	}
 	Part.m_BloodColor = DetermineBloodColor(Part.m_Type, Info);
 	ConvertToGrayscale(Info);
 	Part.m_ColorableTexture = Graphics()->LoadTextureRawMove(Info, 0, aFilename);
@@ -394,6 +402,7 @@ void CSkins7::Refresh(TSkinLoadedCallback &&SkinLoadedCallback)
 	{
 		for(CSkinPart &SkinPart : m_avSkinParts[Part])
 		{
+			GameClient()->m_pTeeWeave->m_OutlineMasks.Forget(Graphics(), SkinPart.m_OriginalTexture);
 			Graphics()->UnloadTexture(&SkinPart.m_OriginalTexture);
 			Graphics()->UnloadTexture(&SkinPart.m_ColorableTexture);
 		}

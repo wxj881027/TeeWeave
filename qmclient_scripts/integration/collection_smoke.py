@@ -1,0 +1,440 @@
+"""在隔离客户端和临时回环服务器上加载独立插件，走过出生、分身、移动、切换和卸载。"""
+import argparse
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
+import re
+import subprocess
+import socket
+import tempfile
+import uuid
+
+from client_smoke import ROOT, install_backend, prepare, run_client
+from settings_smoke import capture, open_console, wait_for
+from world_smoke import install_advanced, local_server
+
+
+def check_mesh(image):
+    from PIL import Image
+    with Image.open(image) as shot:
+        rgb = shot.convert("RGB")
+        for x, y, expected in [(0.21, 0.31, (255, 0, 0)), (0.39, 0.31, (0, 255, 0)),
+                               (0.39, 0.49, (0, 0, 255)), (0.21, 0.49, (255, 255, 255))]:
+            actual = rgb.getpixel((round(x * shot.width), round(y * shot.height)))
+            if max(abs(a - b) for a, b in zip(actual, expected)) > 36:
+                raise AssertionError((x, y, actual, expected))
+        middle = rgb.getpixel((round(0.3 * shot.width), round(0.4 * shot.height)))
+        if abs(middle[0] - middle[2]) > 16 or middle[1] > 12 or middle[0] < 100:
+            raise AssertionError(middle)
+        side = round(shot.height*.2)
+        x1,x2,y = round(shot.width*.5),round(shot.width*.75),round(shot.height*.1)
+        colors = set()
+        for u in range(4,side-4,5):
+            for v in range(4,side-4,5):
+                body = rgb.getpixel((x1+u,y+v))
+                fragments = rgb.getpixel((x2+u,y+v))
+                if max(abs(a-b) for a,b in zip(body,fragments)) > 6:
+                    raise AssertionError(("skin",u,v,body,fragments))
+                colors.add(body)
+        if len(colors)<8 or (16,32,48) not in colors:
+            raise AssertionError(("missing skin",len(colors)))
+        print("Mesh colors and diagonal", middle, "skin colors", len(colors), flush=True)
+
+
+def check_roll(image, tilted):
+    import math
+    from PIL import Image
+    with Image.open(image) as shot:
+        rgb = shot.convert("RGB")
+        w,h = shot.size
+        theta = 0.1 if tilted else 0.0
+        c,s = math.cos(theta),math.sin(theta)
+        k = c+s*max(w/h,h/w)
+        marks = [(0.24,0.22,(253,8,8)), (0.74,0.42,(29,250,40)), (0.5,0.5,(25,59,239))]
+        for x,y,color in marks+[(0.8,0.8,(239,50,254))]:
+            if x != 0.8:
+                dx,dy = w*(x-.5),h*(y-.5)
+                px,py = w*.5+k*(c*dx-s*dy),h*.5+k*(s*dx+c*dy)
+            else:
+                px,py = x*w,y*h
+            actual = rgb.getpixel((round(px), round(py)))
+            if max(abs(a-b) for a,b in zip(color,actual)) > 8:
+                raise AssertionError((image, x, y, px, py, actual, color))
+        print("World and HUD", "tilted" if tilted else "reset", flush=True)
+
+
+def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, alias, mesh, presses, assist, journal, roll, draft, brush):
+    work = Path(tempfile.mkdtemp(dir=ROOT / "tmp", prefix="plugins-")) / driver
+    print("Plugins:", work, flush=True)
+    pipe = "TeeWeaveScene" + uuid.uuid4().hex
+    with socket.socket() as guard, ThreadPoolExecutor(max_workers=1) as workers:
+        guard.bind(("127.0.0.1", 0))
+        env = prepare(build, work, driver, f"http://127.0.0.1:{guard.getsockname()[1]}")
+        env["TW_TEST_SCENE"] = env["TW_TEST_WINDOW_FOCUSED"] = "1"
+        mods = work / "TeeWeave/mods"
+        mods.mkdir(parents=True)
+        known = {p.read_bytes() for p in (ROOT / "teeweave/plugins/collection").rglob("*.luau")}
+        # 临时测试目录先铺开已核对原始字节的脚本，再一次性准备授权样本。
+        # 客户端仍须按摘要检查授权。twctl 的交互与授权撤回另有独立验证。
+        ids, policy = [], []
+        available = {"game.input", "game.control", "game.guard", "game.partner", "game.fire", "game.pointer",
+                     "camera.control", "render.style", "sound.filter", "render.filter", "assets.skin", "clock.local",
+                     "game.weapon", "chat.send", "chat.filter", "chat.respond", "chat.direct", "game.contacts",
+                     "game.vote", "game.team", "game.practice", "game.dummy", "game.kill", "game.emote",
+                     "profile.alias", "game.spectate", "game.rescue", "game.practice_move", "practice.assist"}
+        if auto_dummy:
+            available.add("network.dummy")
+        if journal:
+            available.add("files.chat")
+        for src in sorted(folder.rglob("*.luau")):
+            script = src.read_bytes()
+            if script not in known:
+                raise ValueError(f"测试包中有未识别的插件 {src.name}")
+            data = script.decode("utf-8").replace("\r\n", "\n")
+            match = re.search(r"^-- id=([a-z0-9._-]+)$", data, re.M)
+            if not match or selected and not re.search(selected, match[1]):
+                continue
+            name = match[1]
+            ids.append(name)
+            (mods / (name + ".luau")).write_bytes(script)
+            policy.append(f"enabled:{name}=1")
+            requested = re.search(r"^-- permissions=(.+)$", data, re.M)
+            if grants and requested:
+                digest = hashlib.sha256(script).hexdigest()
+                policy.extend(f"grant:{name}:{permission}={digest}" for permission in requested[1].split(",")
+                              if permission in available)
+        fixture_policy = work / "TeeWeave/policy"
+        fixture_policy.mkdir(exist_ok=True)
+        with (fixture_policy / "mods.ini").open("x", encoding="ascii") as fixture:
+            fixture.write("\n".join(policy) + "\n")
+        if journal and "qm.chat-log" not in ids:
+            raise ValueError("日志验证需要 qm.chat-log")
+        if not ids or len(ids) != len(set(ids)):
+            raise ValueError("测试插件集合为空或 ID 重复")
+        if mesh:
+            shutil.copy2(Path(__file__).with_name("mesh_probe.luau"), mods)
+        if roll:
+            if mesh:
+                raise ValueError("渐变测试需要未经旋转的世界坐标")
+            shutil.copy2(Path(__file__).with_name("roll_probe.luau"), mods)
+            for flag in ("game.input", "camera.control"):
+                subprocess.run([work / "twctl.exe", "grant", "test.roll", flag], cwd=work, env=env, check=True,
+                               timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        if alias:
+            if not grants or auto_dummy:
+                raise ValueError("改名验证需要 --grants 和手动连接分身")
+            shutil.copy2(Path(__file__).with_name("alias_probe.luau"), mods)
+            for flag in ("game.input", "profile.alias"):
+                subprocess.run([work / "twctl.exe", "grant", "test.alias", flag], cwd=work, env=env, check=True,
+                               timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        if presses:
+            if (partner or practice or not grants or not {"best.snap-tap","best.debounce"}.issubset(ids)):
+                raise ValueError("短按验证需要 Snap Tap、短按保留和 --grants，独立于分身按键和练习测试")
+            env["TW_TEST_PRESSES"] = "1"
+            if "rushie.precision" in ids and "entity.sensitivity" not in ids:
+                env["TW_TEST_POINTER"] = "1"
+        if partner:
+            if practice or not {"arghena.partner", "waesta.fire"}.issubset(ids) or not grants:
+                raise ValueError("分身验证需要 arghena.partner、waesta.fire、--grants，不能和本地练习同时验证")
+            env["TW_TEST_PARTNER"] = "1"
+        if auto_dummy and ("entity.auto-dummy" not in ids or not grants):
+            raise ValueError("自动连接验证需要 entity.auto-dummy 和 --grants")
+        if practice:
+            if "qm.practice" not in ids or not grants:
+                raise ValueError("练习验证需要 qm.practice 和 --grants")
+            env["TW_TEST_PRACTICE"] = "1"
+        print("Loaded", len(ids), flush=True)
+        shutil.copy2(Path(__file__).with_name("scene_probe.luau"), mods)
+        shutil.copy2(Path(__file__).with_name("collection_probe.luau"), mods)
+        if brush:
+            if not grants or draft or practice or presses or partner or not {"qm.bounds","qm.ink"}.issubset(ids):
+                raise ValueError("画笔验证需要 qm.ink 和 qm.bounds 并启用 --grants")
+            env["TW_TEST_BRUSH"] = "1"
+            storage = work / "TeeWeave/storage"
+            storage.mkdir(exist_ok=True)
+            digest = hashlib.sha256((mods / "qm.bounds.luau").read_bytes()).hexdigest()
+            settings = storage / f"mod-qm.bounds-{digest}.dat"
+            settings.write_text("tw.options=" + b"percent=10\n".hex() + "\n", encoding="ascii")
+        if draft:
+            if not grants or practice or presses or partner or journal or "qm.resume" not in ids:
+                raise ValueError("草稿验证需要单独加载 qm.resume 并启用 --grants")
+            env["TW_TEST_DRAFT"] = "1"
+            subprocess.run([work / "twctl.exe", "grant", "test.projection", "chat.dismiss"],
+                           cwd=work, env=env, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        if assist:
+            if not practice or "arghena.rescue" not in ids:
+                raise ValueError("协作验证需要 --practice 和 arghena.rescue")
+            storage = work / "TeeWeave/storage"
+            storage.mkdir(exist_ok=True)
+            digest = hashlib.sha256((mods / "qm.practice.luau").read_bytes()).hexdigest()
+            settings = storage / f"mod-qm.practice-{digest}.dat"
+            settings.write_text("tw.options=" + b"share=2\n".hex() + "\n", encoding="ascii")
+            for flag in ("practice.assist", "game.practice", "game.practice_move"):
+                subprocess.run([work / "twctl.exe", "grant", "test.projection", flag], cwd=work, env=env, check=True,
+                               timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        if grants and "qm.skins" in ids:
+            for flag in ("render.style","assets.skin"):
+                subprocess.run([work / "twctl.exe", "grant", "test.projection", flag], cwd=work, env=env, check=True,
+                               timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        install_backend(build, work, env, (build / "teeweave/generated/build-id.txt").read_text().strip(), "backend")
+        install_advanced(build, work, env)
+        logfile = work / "save/client.log"
+
+        def log():
+            return logfile.read_text(encoding="utf-8", errors="replace") if logfile.exists() else ""
+
+        with local_server(build, work, env) as port:
+            v = 3 if driver == "OpenGL" else 1
+            commands = [
+                "logfile client.log", "loglevel 2", "snd_enable 0", "gfx_fullscreen 0",
+                "gfx_screen_width 1920", "gfx_screen_height 1080", "gfx_backgroundrender 1",
+                "cl_refresh_rate 120", "cl_refresh_rate_inactive 120", "gfx_refresh_rate 120",
+                "cl_show_welcome 0", "cl_motd_time 0", "cl_download_skins 0", "cl_show_start_menu_images 0",
+                "player_name Willow", "dummy_name Cedar", "player_skin bluekitty", "dummy_skin broulik",
+                "cl_languagefile languages/simplified_chinese.txt", "br_indicate_finished 0",
+                "cl_showchat 0", "cl_showhud_score 0", f"gfx_backend {driver}",
+                f"gfx_gl_major {v}", f"gfx_gl_minor {v}", f"connect 127.0.0.1:{port}",
+                f"cl_input_fifo {pipe}", "benchmark_quit 32 frames.log",
+            ]
+            # 初始化包含游戏素材与全部插件，仍以本次命名管道出现为准。
+            process = workers.submit(run_client, work, commands, env, timeout=60)
+            with open_console(pipe, timeout=37) as console:
+                def send(cmd):
+                    console.write((cmd + "\n").encode("ascii"))
+
+                def event(marker, after=0):
+                    def has_event():
+                        lines = log()
+                        for line in lines.splitlines():
+                            if "teeweave:" in line and any(x in line for x in ("disabled:", "initialization failed", "budget exceeded", "callback failed")):
+                                raise RuntimeError(line)
+                        return marker in lines[after:]
+                    wait_for(has_event, marker, 7)
+
+                try:
+                    event("TW_VIEW_SOLO")
+                    event("TW_PREVIEW_PATH")
+                    if grants and "qm.skins" in ids:
+                        event("TW_SKIN_LOCAL")
+                        event("TW_LOCAL_PET")
+                    send("tw_list")
+                    event("test.advanced | disabled")
+                    for name in ids:
+                        event(name + " | active")
+                    if mesh:
+                        event("TW_MESH")
+                    if roll:
+                        event("TW_ROLLED")
+                    capture(work, send, log, "solo")
+                    if roll:
+                        check_roll(work / "solo.png", True)
+                        send("+tw_action test.straight")
+                        event("TW_UNROLLED")
+                        capture(work, send, log, "straight")
+                        check_roll(work / "straight.png", False)
+                        send("tw_disable test.roll")
+                    if mesh:
+                        check_mesh(work / "solo.png")
+                        send("tw_disable test.mesh")
+                    if journal:
+                        send("say TW_LOCAL_ARCHIVE")
+                        event("TW_ACCEPTED_CHAT")
+                    if alias:
+                        send("+tw_action test.alias")
+                        event("TW_ALIAS_REQUEST")
+                        event("TW_ALIAS_SET")
+                        send("tw_disable test.alias")
+                        event("TW_ALIAS_RESTORED")
+                    if not auto_dummy:
+                        send("dummy_connect")
+                    event("TW_VIEW_DUMMY")
+                    send("cl_dummy 0")
+                    event("TW_VIEW_MAIN")
+                    if brush:
+                        send("tw_enable test.advanced")
+                        event("TW_POINTER_CLAMPED")
+                        send("tw_disable qm.bounds")
+                        event("TW_CLIP_RELEASED")
+                        event("TW_BRUSH_UP")
+                        send("tw_disable test.advanced")
+                        capture(work, send, log, "ink")
+                        ink_digest = hashlib.sha256((mods / "qm.ink.luau").read_bytes()).hexdigest()
+                        book = storage / f"mod-qm.ink-{ink_digest}.dat"
+
+                        def saved():
+                            if not book.is_file():
+                                return None
+                            try:
+                                rows = book.read_text(encoding="ascii").splitlines()
+                            except (PermissionError, FileNotFoundError):
+                                # 私有存储在写入期间独占文件，等待下次有界轮询。
+                                return None
+                            for line in rows:
+                                name, _, value = line.partition("=")
+                                if re.fullmatch("[0-9a-f]{64}", name):
+                                    return bytes.fromhex(value)
+                            return None
+
+                        wait_for(lambda: len((saved() or b"").splitlines())>=3, "map ink saved", 5)
+                        print("Map strokes",len(saved().splitlines()), flush=True)
+                        after = len(log())
+                        send("tw_reload")
+                        event("已恢复地图笔迹", after)
+                        capture(work, send, log, "ink-restored")
+                        send("+tw_action qm.erase")
+                        wait_for(lambda: saved()==b"", "map ink erased", 5)
+                        capture(work, send, log, "ink-erased")
+                        from PIL import Image
+
+                        def stroke_pixels(name):
+                            with Image.open(work / (name+".png")) as image:
+                                pic = image.convert("RGB")
+                                return {(x,y) for y in range(390,460) for x in range(780,1130)
+                                        for r,g,b in (pic.getpixel((x,y)),) if g-r>80 and b-r>60 and g>200}
+
+                        written = stroke_pixels("ink")
+                        restored = stroke_pixels("ink-restored")
+                        erased = stroke_pixels("ink-erased")
+                        print("Ink pixels",len(written),len(restored),len(erased),flush=True)
+                        if len(written)<1000 or len(written & restored)<len(written)*0.95 or len(written & erased)>50:
+                            raise AssertionError("画笔保存、恢复或擦除后像素不符合预期")
+                        after = len(log())
+                        send("cl_dummy 1")
+                        event("TW_VIEW_DUMMY", after)
+                    elif draft:
+                        send("tw_enable test.advanced")
+                        event("TW_DRAFT_ENTER")
+                        event("TW_DRAFT_SENT")
+                        if log().index("TW_DRAFT_ENTER") > log().index("TW_DRAFT_SENT") or log().count("TW_DRAFT_SENT")!=1:
+                            raise AssertionError("公聊草稿被提前或重复发送")
+                        send("tw_disable test.advanced")
+                        after = len(log())
+                        send("cl_dummy 1")
+                        event("TW_VIEW_DUMMY", after)
+                    elif presses:
+                        send("tw_enable test.advanced")
+                        if env.get("TW_TEST_POINTER") == "1":
+                            event("TW_MOUSE_RESTORED")
+                        event("TW_SHORT_PRESS")
+                        event("TW_SHORT_RELEASE")
+                        send("tw_disable test.advanced")
+                        after = len(log())
+                        send("cl_dummy 1")
+                        event("TW_VIEW_DUMMY", after)
+                    elif partner:
+                        send("tw_enable test.advanced")
+                        event("TW_PARTNER_HELD")
+                        send("tw_disable arghena.partner")
+                        send("tw_disable waesta.fire")
+                        event("TW_PARTNER_RESTORED")
+                        send("tw_disable test.advanced")
+                        after = len(log())
+                        send("cl_dummy 1")
+                        event("TW_VIEW_DUMMY", after)
+                    elif practice:
+                        def action(cmd, marker):
+                            after = len(log())
+                            send(cmd)
+                            event(marker, after)
+                            return log()[after:]
+
+                        def point(cmd, marker):
+                            lines = action(cmd, marker)
+                            result = re.search(marker + r"\s+(\d+)\s+(-?\d+)\s+(-?\d+)", lines)
+                            if result is None:
+                                raise AssertionError(lines[-700:])
+                            return tuple(map(int, result.groups()))
+
+                        start = point("+tw_action qm.practice", "已进入本地练习")
+                        if assist:
+                            event("TW_SHARED_TEE")
+                        action("+tw_action qm.equip", "已选择练习武器")
+                        action("tw_enable test.advanced", "TW_PRACTICE_NEUTRAL")
+                        saved = point("+tw_action qm.save", "已存点")
+                        capture(work, send, log, "practice")
+                        other = point("+tw_action qm.swap", "已切换练习角色")
+                        back = point("+tw_action qm.swap", "已切换练习角色")
+                        if other[0] == start[0] or back[0] != start[0] or saved[1] - start[1] < 80:
+                            raise AssertionError((start, saved, other, back))
+                        event("TW_VIEW_MAIN", len(log()))
+                        origin = point("+tw_action qm.origin", "已回点")
+                        event("TW_VIEW_MAIN", len(log()))
+                        loaded = point("kill", "已回点")
+                        if origin != start or loaded != saved:
+                            raise AssertionError((start, origin, saved, loaded))
+                        print("Practice", start, saved, other, origin, loaded, flush=True)
+                        send("tw_practice_exit")
+                        if assist:
+                            event("TW_SHARED_GONE")
+                        send("tw_disable test.advanced")
+                        action("cl_dummy 1", "TW_VIEW_DUMMY")
+                    else:
+                        send("tw_enable test.advanced")
+                        event("TW_WALK_END")
+                        event("TW_VIEW_MAIN_FAR")
+                        capture(work, send, log, "both")
+                        send("cl_dummy 1")
+                        event("TW_VIEW_DUMMY_FAR")
+                    send("dummy_disconnect")
+                    event("TW_VIEW_LEFT")
+                    capture(work, send, log, "left")
+                    if practice:
+                        event("TW_VIEW_LEFT", len(log()))
+                        point("+tw_action qm.practice", "已进入本地练习")
+                        send("tw_disable qm.practice")
+                        action("tw_enable test.advanced", "TW_WALK_END")
+                    send("tw_disable " + ids[0])
+                    def disabled():
+                        send("tw_list")
+                        return ids[0] + " | disabled" in log()
+                    wait_for(disabled, "disable mod")
+                    send("tw_reload")
+                    send("tw_api")
+                    event("Exported TeeWeave/api.md")
+                    capture(work, send, log, "reloaded")
+                finally:
+                    send("quit")
+                    process.result(timeout=12)
+    for line in log().splitlines():
+        if "teeweave:" in line and any(x in line for x in ("disabled:", "initialization failed", "budget exceeded", "callback failed")):
+            raise RuntimeError(line)
+    if journal:
+        archived = list((work / "TeeWeave/chat-logs").glob("mod-qm.chat-log-*/*.log"))
+        if grants:
+            lines = [line for path in archived for line in path.read_text("utf8").splitlines() if "TW_LOCAL_ARCHIVE" in line]
+            if len(lines) != 1 or "[public] Willow: TW_LOCAL_ARCHIVE" not in lines[0]:
+                raise AssertionError(lines)
+        elif archived:
+            raise AssertionError("没有授予写入权限时出现了日志")
+        print("Journal", len(archived), "granted", grants, flush=True)
+    if alias:
+        for config in (work / "save").rglob("*.cfg"):
+            if "Willow临时".encode("utf-8") in config.read_bytes():
+                raise AssertionError("临时名字被持久化")
+    print("PASS", driver, len(ids), "independent ports, local world, dummy switch, reload", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--build", type=Path, default=ROOT / "build")
+    parser.add_argument("--driver", choices=("OpenGL", "Vulkan"), default="Vulkan")
+    parser.add_argument("--folder", type=Path, default=ROOT / "teeweave/plugins/collection")
+    parser.add_argument("--select", default="")
+    parser.add_argument("--grants", action="store_true")
+    parser.add_argument("--practice", action="store_true")
+    parser.add_argument("--assist", action="store_true")
+    parser.add_argument("--journal", action="store_true")
+    parser.add_argument("--auto-dummy", action="store_true")
+    parser.add_argument("--partner", action="store_true")
+    parser.add_argument("--alias", action="store_true")
+    parser.add_argument("--mesh", action="store_true")
+    parser.add_argument("--roll", action="store_true")
+    parser.add_argument("--draft", action="store_true")
+    parser.add_argument("--brush", action="store_true")
+    parser.add_argument("--presses", action="store_true")
+    args = parser.parse_args()
+    for path in (args.build, args.folder):
+        if ROOT not in path.resolve().parents:
+            raise ValueError("仅接受工作区内的构建目录和测试脚本")
+    run(args.build.resolve(), args.driver, args.folder.resolve(), args.select, args.grants, args.practice, args.auto_dummy, args.partner, args.alias, args.mesh, args.presses, args.assist, args.journal, args.roll, args.draft, args.brush)

@@ -366,6 +366,8 @@ public:
 	// 扩展只能在完整的绘制批次之间插入。实现不具备状态隔离能力时跳过该阶段。
 	virtual bool BeginExtensionDraw() { return false; }
 	virtual void EndExtensionDraw() {}
+	// 在屏幕映射后变换归一化坐标，按屏幕向下为正的行序传入。
+	virtual void SetViewBasis(vec4 Basis) = 0;
 
 	// TODO: These should perhaps not be virtuals
 	virtual void BlendNone() = 0;

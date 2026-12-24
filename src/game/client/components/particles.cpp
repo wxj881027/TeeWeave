@@ -12,6 +12,7 @@
 #include <generated/client_data.h>
 
 #include <game/client/gameclient.h>
+#include <game/bridge.h>
 
 CParticles::CParticles()
 {
@@ -46,7 +47,9 @@ void CParticles::Add(int Group, CParticle *pPart, float TimePassed)
 		return;
 	}
 
-	if(m_FirstFree == -1)
+	const auto &pBridge = GameClient()->m_pTeeWeave;
+	if(m_FirstFree == -1 || (pBridge && (pBridge->SkipParticle(pPart->m_Spr) ||
+		(Group == GROUP_PROJECTILE_TRAIL && pBridge->Skip(tw::EFilter::TRAIL)))))
 		return;
 
 	// remove from the free list
@@ -190,6 +193,8 @@ bool CParticles::ParticleIsVisibleOnScreen(const vec2 &CurPos, float CurSize) co
 
 void CParticles::RenderGroup(int Group)
 {
+	if(GameClient()->m_pTeeWeave && GameClient()->m_pTeeWeave->Skip(tw::EFilter::PARTICLES))
+		return;
 	IGraphics::CTextureHandle *aParticles = GameClient()->m_ParticlesSkin.m_aSpriteParticles;
 	int FirstParticleOffset = SPRITE_PART_SLICE;
 	int ParticleQuadContainerIndex = m_ParticleQuadContainerIndex;

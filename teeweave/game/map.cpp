@@ -1,12 +1,16 @@
 #include "bridge.h"
 
+#include <base/str.h>
 #include <engine/map.h>
+#include <engine/shared/config.h>
 
 #include <game/client/gameclient.h>
+#include <game/gamecore.h>
 #include <game/map/render_layer.h>
 #include <game/mapitems.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace tw
@@ -56,6 +60,8 @@ const T *LayerData(IMap *pMap, int Data, int64_t Count)
 
 void CBridge::MapLoaded()
 {
+	m_Preview.Reset();
+	sha256_str(m_Game.Map()->Sha256(), m_aMapId, sizeof(m_aMapId));
 	m_HasMap = true;
 	Ready();
 }
@@ -107,6 +113,38 @@ void CBridge::RegisterMap()
 	m_Platform.Event("map.foreground", "number,number,number,number", "", "Selected map renderer: center x, y, zoom, entity opacity percent. Return true if rendered.");
 	m_Platform.Event("map.unload", "", "", "Selected map renderer: release map resources, including partially initialized ones.");
 
+	m_Platform.Register("map.fingerprint", "->string", "", "SHA-256 of the loaded map as lowercase hex. Empty if no map is active. Does not expose a path.", [](void *pUser, const TwCall *) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		return TwString(Self.m_HasMap ? Self.m_aMapId : "");
+	}, this);
+	m_Platform.Register("map.overlay", "->number", "", "Percentage of DDNet entity overlay, 0 to 100. Read only.", [](void *, const TwCall *) {
+		return TwNumber(g_Config.m_ClOverlayEntities);
+	}, this);
+	m_Platform.Register("map.layer_name", "number->string", "", "Name of a quad or tile layer, empty for unnamed, invalid or legacy layers.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		if(!Self.m_HasMap)
+			return TwString("");
+		auto *pMap = Self.m_Game.Map();
+		const auto Id = pCall->args[0].number;
+		const auto *pQuads = MapItem<CMapItemLayerQuads>(pMap, MAPITEMTYPE_LAYER, Id);
+		if(pQuads && pQuads->m_Layer.m_Type == LAYERTYPE_QUADS && pQuads->m_Version >= 2)
+			return TwString(IntsToStr(pQuads->m_aName, std::size(pQuads->m_aName), Self.m_aLayerName, sizeof(Self.m_aLayerName)) ? Self.m_aLayerName : "");
+		const auto *pTiles = MapItem<CMapItemLayerTilemap_v3Teeworlds>(pMap, MAPITEMTYPE_LAYER, Id);
+		if(pTiles && pTiles->m_Layer.m_Type == LAYERTYPE_TILES && pTiles->m_Version >= 3)
+			return TwString(IntsToStr(pTiles->m_aName, std::size(pTiles->m_aName), Self.m_aLayerName, sizeof(Self.m_aLayerName)) ? Self.m_aLayerName : "");
+		return TwString("");
+	}, this);
+	m_Platform.Register("map.image_name", "number->string", "", "Image name from the active map. No file lookup or image data.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		if(!Self.m_HasMap)
+			return TwString("");
+		auto *pMap = Self.m_Game.Map();
+		const auto *pImage = MapItem<CMapItemImage_v1>(pMap, MAPITEMTYPE_IMAGE, pCall->args[0].number);
+		if(!pImage || !Index(pImage->m_ImageName, pMap->NumData()))
+			return TwString("");
+		const char *pName = pMap->GetDataString(pImage->m_ImageName);
+		return TwString(pName && str_length(pName) <= 128 && str_utf8_check(pName) ? pName : "");
+	}, this);
 	m_Platform.Register("map.info", "->numbers", "", "Width and height in tiles, group count, layer count. All map indices are zero-based.", [](void *pUser, const TwCall *) {
 		auto &Self = *static_cast<CBridge *>(pUser);
 		if(!Self.m_HasMap)
@@ -254,6 +292,70 @@ void CBridge::RegisterMap()
 			pOut[6] = pSpeed ? pSpeed[Id].m_Angle : 0;
 		}
 		return TwNumbers(Self.m_aResult.data(), size_t(Count) * 7);
+	}, this);
+	m_Platform.Register("map.world_quads", "number,number,number,number->numbers", "", "World draw pass only. Group, layer, start, count (1..512). Four perimeter x,y,RGBA triples followed by position and color envelope IDs per quad. Applies current envelopes and parallax, before group clip.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		if(!Self.InWorld() || !Self.m_Drawing || Self.m_ScreenDraw || Self.m_Panel.m_pOwner)
+			return Self.Values({});
+		const auto *p = pCall->args;
+		auto &Game = Self.m_Game;
+		auto *pMap = Game.Map();
+		const auto *pGroup = MapItem<CMapItemGroup_v1>(pMap, MAPITEMTYPE_GROUP, p[0].number);
+		const auto *pLayer = QuadLayer(pMap, p[1].number);
+		if(!pGroup || !pLayer || pGroup->m_StartLayer < 0 || p[1].number < pGroup->m_StartLayer ||
+			p[1].number - pGroup->m_StartLayer >= pGroup->m_NumLayers || !Index(pLayer->m_Data, pMap->NumData()) ||
+			!Index(p[2].number, pLayer->m_NumQuads) || !Index(p[3].number, 513) || p[3].number < 1)
+			return Self.Values({});
+		const auto *pQuads = static_cast<const CQuad *>(pMap->GetDataSwapped(pLayer->m_Data));
+		if(!pQuads || pMap->GetDataSize(pLayer->m_Data) / int(sizeof(CQuad)) < pLayer->m_NumQuads)
+			return Self.Values({});
+
+		// 与原版图层使用同一帧的包络时钟，不自行累加时间，也不向脚本借出地图指针。
+		const auto &Evaluator = Game.m_MapLayersBackground.EnvEvaluator();
+		auto *pGraphics = Game.Graphics();
+		const auto &Camera = Game.m_Camera;
+		const int Parallax = std::clamp(std::max(pGroup->m_ParallaxX, pGroup->m_ParallaxY), 0, 100);
+		const CScreenRect Screen = pGraphics->MapScreenToWorld(Camera.m_Center.x, Camera.m_Center.y, float(pGroup->m_ParallaxX),
+			float(pGroup->m_ParallaxY), float(Parallax), float(pGroup->m_OffsetX), float(pGroup->m_OffsetY), pGraphics->ScreenAspect(), Camera.m_Zoom);
+		const CScreenRect World = pGraphics->MapScreenToWorld(Camera.m_Center.x, Camera.m_Center.y, 100.f, 100.f, 100.f,
+			0.f, 0.f, pGraphics->ScreenAspect(), Camera.m_Zoom);
+		const auto Extent = Screen.m_BottomRight - Screen.m_TopLeft;
+		if(Extent.x <= 0 || Extent.y <= 0)
+			return Self.Values({});
+		const vec2 Scale = (World.m_BottomRight - World.m_TopLeft) / Extent;
+		const int First = int(p[2].number);
+		const int Count = std::min(int(p[3].number), pLayer->m_NumQuads - First);
+		size_t N = 0;
+		auto &aValues = Self.m_aResult;
+		for(int i = 0; i < Count; ++i)
+		{
+			const auto &Quad = pQuads[First + i];
+			ColorRGBA Transform(0.f, 0.f, 0.f, 0.f), Color(1.f, 1.f, 1.f, 1.f);
+			if(Quad.m_PosEnv >= 0)
+				Evaluator.EnvelopeEval(Quad.m_PosEnvOffset, Quad.m_PosEnv, Transform, 3);
+			if(Quad.m_ColorEnv >= 0)
+				Evaluator.EnvelopeEval(Quad.m_ColorEnvOffset, Quad.m_ColorEnv, Color, 4);
+			const vec2 Center(Quad.m_aPoints[4].x / 1024.f, Quad.m_aPoints[4].y / 1024.f);
+			const float Angle = Transform.b * pi / 180.f, C = std::cos(Angle), S = std::sin(Angle);
+			for(int V : {0, 1, 3, 2})
+			{
+				const auto &Point = Quad.m_aPoints[V];
+				const vec2 Delta = vec2(Point.x / 1024.f, Point.y / 1024.f) - Center;
+				const vec2 Pos = Center + vec2(C * Delta.x - S * Delta.y + Transform.r, C * Delta.y + S * Delta.x + Transform.g);
+				const vec2 Mapped = World.m_TopLeft + (Pos - Screen.m_TopLeft) * Scale;
+				if(!Fits(Mapped.x) || !Fits(Mapped.y))
+					return Self.Values({});
+				const auto &Tint = Quad.m_aColors[V];
+				const auto Channel = [](float Value) { return std::isfinite(Value) ? uint32_t(std::clamp(Value, 0.f, 255.f) + .5f) : 0u; };
+				aValues[N++] = Mapped.x;
+				aValues[N++] = Mapped.y;
+				aValues[N++] = (Channel(Tint.r * Color.r) << 24) | (Channel(Tint.g * Color.g) << 16) |
+					(Channel(Tint.b * Color.b) << 8) | Channel(Tint.a * Color.a);
+			}
+			aValues[N++] = Quad.m_PosEnv;
+			aValues[N++] = Quad.m_ColorEnv;
+		}
+		return TwNumbers(aValues.data(), N);
 	}, this);
 	m_Platform.Register("map.quad", "number,number->numbers", "", "Layer ID, quad ID -> five world points, four RGBA colors, four UV pairs, position/color envelope IDs and offsets.", [](void *pUser, const TwCall *pCall) {
 		auto &Self = *static_cast<CBridge *>(pUser);
