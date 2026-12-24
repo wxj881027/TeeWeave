@@ -141,12 +141,14 @@ void CBridge::Input(const IInput::CEvent &Event)
 void CBridge::Snapshot(bool DummySwapped)
 {
 	m_Preview.NewSnapshot();
+	m_Drafts.Clear();
 	if(!m_HasMap || !m_Platform.Listening("tick"))
 		return;
 	CRequest<bool> Dismiss;
 	m_pDismiss = &Dismiss;
 	m_Platform.Emit("tick", {TwNumber(m_Game.Client()->GameTick(g_Config.m_ClDummy)), TwBool(DummySwapped)}, &m_Context);
 	m_pDismiss = nullptr;
+	m_Game.m_Chat.SetDraftChannels(m_Drafts.Resolve(m_Platform));
 	if(Dismiss.Resolve(m_Platform, false) && !DummySwapped && m_Game.Client()->State() == IClient::STATE_ONLINE &&
 		!m_Game.m_GameConsole.IsActive() && !m_Game.m_Menus.IsActive() && !m_Practice.Active())
 	{
@@ -169,6 +171,8 @@ void CBridge::Reset()
 	m_HasMap = false;
 	m_RefreshMap = false;
 	m_LastFrame = 0;
+	m_Drafts.Clear();
+	m_Game.m_Chat.SetDraftChannels(0);
 	m_aLastMessage = {};
 	m_aProfile = {};
 	ClearActions();
@@ -194,6 +198,7 @@ void CBridge::Frame()
 	m_Uploads = 0;
 	m_SceneCount = 0;
 	m_Platform.Pump();
+	m_Game.m_Chat.SetDraftChannels(m_Drafts.Resolve(m_Platform));
 	if(m_Journal.TakeError())
 		m_Game.Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "teeweave", "Chat archive write failed. Check path, permissions and daily limit.");
 	if(m_Practice.Active() && (!m_Platform.Active(m_Practice.Owner()) || !m_Practice.Valid(m_Game)))
@@ -316,12 +321,14 @@ void CBridge::RenderComponent(CComponent *pComponent)
 		IGraphics *m_pGraphics;
 		vec2 m_Center;
 		float m_Zoom;
+		float m_Aspect = 0.f;
 		~SCameraScope()
 		{
 			if(m_pCamera)
 			{
 				m_pCamera->m_Center = m_Center;
 				m_pCamera->m_Zoom = m_Zoom;
+				m_pGraphics->SetWorldAspect(m_Aspect);
 				m_pGraphics->SetViewBasis(vec4(1.f, 0.f, 0.f, 1.f));
 			}
 		}
@@ -332,6 +339,7 @@ void CBridge::RenderComponent(CComponent *pComponent)
 	{
 		Camera.m_Center = m_WorldCenter;
 		Camera.m_Zoom = m_WorldZoom;
+		Saved.m_Aspect = m_Game.Graphics()->SetWorldAspect(m_WorldAspect);
 		m_Game.Graphics()->SetViewBasis(m_WorldBasis);
 	}
 

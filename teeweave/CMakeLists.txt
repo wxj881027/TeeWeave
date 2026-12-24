@@ -101,7 +101,8 @@ add_test(NAME tw.collection COMMAND tw_collection_tests "${CMAKE_CURRENT_SOURCE_
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/collection/social.luau"
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/collection/actions.luau"
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/collection/visuals.luau"
-  "${CMAKE_CURRENT_SOURCE_DIR}/tests/collection/frames.luau")
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/collection/frames.luau"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/collection/effects.luau")
 set_tests_properties(tw.collection PROPERTIES TIMEOUT 15)
 
 add_custom_target(tw_check_bins DEPENDS tw_journal_tests tw_collection_tests tw_platform_tests tw_registry_tests tw_luau_tests tw_api_tests tw_audio_tests

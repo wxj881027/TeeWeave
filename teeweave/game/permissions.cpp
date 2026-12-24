@@ -78,6 +78,10 @@ const char *Explain(std::string_view Name, bool Chinese)
 		return Chinese ? "调整游戏内鼠标移动灵敏度或限制准星范围，不改设置、菜单、手柄或系统鼠标。" : "Scale or clamp relative gameplay mouse movement. Does not change preferences, menus, controllers or the system pointer.";
 	if(Name == "chat.dismiss")
 		return Chinese ? "在游戏中收起聊天输入，按频道暂存草稿。不能读取草稿或发消息。" : "Dismiss in-game chat, keeping private drafts by channel. Cannot read drafts or send messages.";
+	if(Name == "chat.drafts")
+		return Chinese ? "按 Esc 后由游戏分频道暂存聊天草稿。脚本不能读取、写入或发送草稿。" : "Let the game keep per-channel chat drafts after Escape. No script access to read, edit or send drafts.";
+	if(Name == "practice.observe")
+		return Chinese ? "练习所有者同意后读取练习角色的位置、速度、武器、钩线和冻结状态，可用于录制。不能控制角色。" : "Read local practice positions, velocity, weapon, hooks and freeze status with owner consent, including for recording. No control.";
 	if(Name == "game.guard")
 		return Chinese ? "收到你的 kill 指令并可阻止自杀。不会主动发出 kill。" : "Observe and cancel your kill command. Does not initiate a kill.";
 	if(Name == "game.weapon")

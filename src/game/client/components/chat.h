@@ -32,7 +32,16 @@ class CChat : public CComponent
 	};
 
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_Input;
-	char m_aaSuspendedDrafts[2][MAX_CHAT_LENGTH]{};
+	// 草稿始终由宿主保管，主身与分身、公聊与队聊分别保存。
+	struct SDraft
+	{
+		char m_aText[MAX_CHAT_LENGTH]{};
+		bool m_Escape = false;
+	};
+	SDraft m_aaDrafts[NUM_DUMMIES][2]{};
+	unsigned m_DraftChannels = 0;
+	void SaveDraft(bool Escape);
+	void ClearDrafts();
 	class CLine
 	{
 	public:
@@ -172,6 +181,7 @@ public:
 	void EnableMode(int Team);
 	void DisableMode();
 	void SuspendInput();
+	void SetDraftChannels(unsigned Channels);
 	void RegisterCommand(const char *pName, const char *pParams, const char *pHelpText);
 	void UnregisterCommand(const char *pName);
 	void Echo(const char *pString);

@@ -488,3 +488,18 @@ do
     f.emit("world.after_players")
     assert(#f.geometry==0)
 end
+
+do
+    local f=scenario("Qm/aspect")
+    f.emit("camera.update",0,0,1,false,0.01)
+    assert(f.calls.aspect[1]==4/3 and not f.calls.aspect[2])
+    f.change("mode",7)
+    f.change("cursor",2)
+    f.change("numerator",21)
+    f.emit("camera.update",0,0,1,false,0.01)
+    assert(f.calls.aspect[1]==21/9 and f.calls.aspect[2])
+    table.clear(f.calls)
+    f.change("spec",2)
+    f.emit("camera.update",0,0,1,true,0.01)
+    assert(not f.calls.aspect)
+end

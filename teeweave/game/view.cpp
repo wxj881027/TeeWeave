@@ -26,6 +26,8 @@ bool CBridge::LocalSkinName(const TwValue &Value, std::array<char, MAX_SKIN_LENG
 void CBridge::BeginWorld()
 {
 	m_ApplyCamera = false;
+	m_WorldAspect = 0.f;
+	m_CursorWorldScale = m_CursorHudScale = vec2(1.f, 1.f);
 	m_OriginalCenter = m_Game.m_Camera.m_Center;
 	m_WorldBasis = vec4(1.f, 0.f, 0.f, 1.f);
 	if(!InWorld() || !m_Platform.Listening("camera.update"))
@@ -41,26 +43,40 @@ void CBridge::BeginWorld()
 	const double Factor = Frame.m_Zoom.Resolve(m_Platform, 1.);
 	m_WorldCenter = vec2(float(Target[0] + Delta[0]), float(Target[1] + Delta[1]));
 	m_WorldZoom = Factor == 1. || !Camera.ZoomAllowed() ? Camera.m_Zoom : Camera.LimitZoom(Camera.m_Zoom * float(Factor));
+	const auto Ratio = Frame.m_Aspect.Resolve(m_Platform, {0., 0.});
+	m_WorldAspect = float(Ratio[0]);
+	auto *pGraphics = m_Game.Graphics();
+	const float Aspect = m_WorldAspect > 0.f ? m_WorldAspect : pGraphics->ScreenAspect();
+	if(m_WorldAspect > 0.f)
+	{
+		// 复用原版可视范围的上限，不能只用宽高比相除，否则宽屏时准星会偏离画笔落点。
+		vec2 Native, World;
+		pGraphics->CalcScreenParams(pGraphics->ScreenAspect(), 1.f, &Native.x, &Native.y);
+		pGraphics->CalcScreenParams(Aspect, 1.f, &World.x, &World.y);
+		m_CursorHudScale = Native / World;
+		if(Ratio[1] != 0.)
+			m_CursorWorldScale = World / Native;
+	}
 	const float Roll = float(Frame.m_Roll.Resolve(m_Platform, 0.));
 	if(Roll != 0.f)
 	{
-		const float Aspect = m_Game.Graphics()->ScreenAspect();
 		const float C = std::cos(Roll), S = std::sin(Roll);
 		// 将旋转后的可见区域限制在原来的地图裁剪范围内，避免边缘出现空洞。
 		const float Scale = std::abs(C) + std::abs(S) * std::max(Aspect, 1.f / Aspect);
 		m_WorldBasis = vec4(C, -S / Aspect, S * Aspect, C) * Scale;
 	}
-	m_ApplyCamera = Roll != 0.f || m_WorldCenter != Camera.m_Center || m_WorldZoom != Camera.m_Zoom;
+	m_ApplyCamera = m_WorldAspect > 0.f || Roll != 0.f || m_WorldCenter != Camera.m_Center || m_WorldZoom != Camera.m_Zoom;
 }
 
 vec2 CBridge::ProjectCursor(vec2 Position, vec2 Center) const
 {
 	// 仅移动准星的绘制位置。鼠标输入、瞄准向量和 HUD 尺寸继续用原版数据。
 	if(m_WorldBasis == vec4(1.f, 0.f, 0.f, 1.f))
-		return Position;
-	const vec2 Delta = Position - m_WorldCenter;
-	const float C = m_WorldBasis.x, S = m_WorldBasis.z / m_Game.Graphics()->ScreenAspect();
-	return Center + vec2(C * Delta.x - S * Delta.y, S * Delta.x + C * Delta.y);
+		return m_WorldAspect > 0.f ? Center + (Position - Center) * m_CursorWorldScale * m_CursorHudScale : Position;
+	const vec2 Delta = (Position - m_WorldCenter) * m_CursorWorldScale;
+	const float Aspect = m_WorldAspect > 0.f ? m_WorldAspect : m_Game.Graphics()->ScreenAspect();
+	const float C = m_WorldBasis.x, S = m_WorldBasis.z / Aspect;
+	return Center + vec2(C * Delta.x - S * Delta.y, S * Delta.x + C * Delta.y) * m_CursorHudScale;
 }
 
 float CBridge::PausedOpacity(int Id) const
@@ -197,6 +213,12 @@ void CBridge::RegisterView()
 		const auto *p = pCall->args;
 		return TwBool(pFrame && Fits(p[0].number) && Fits(p[1].number) &&
 			pFrame->m_Target.Set(pCall->caller, {p[0].number, p[1].number}));
+	}, this);
+	m_Platform.Register("camera.aspect", "number,bool->bool", "camera.control", "During camera.update, set the world aspect ratio (1..10), optionally preserve native cursor travel. Never resizes the window or stretches HUD.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		const double Ratio = pCall->args[0].number;
+		return TwBool(Self.m_pCamera && Ratio >= 1. && Ratio <= 10. &&
+			Self.m_pCamera->m_Aspect.Set(pCall->caller, {Ratio, pCall->args[1].number != 0. ? 1. : 0.}));
 	}, this);
 	m_Platform.Register("camera.roll", "number->bool", "camera.control", "Clockwise world tilt in radians, up to 30 degrees, during camera.update. Crops to cover the viewport. Does not change input.", [](void *pUser, const TwCall *pCall) {
 		auto *pFrame = static_cast<CBridge *>(pUser)->m_pCamera;

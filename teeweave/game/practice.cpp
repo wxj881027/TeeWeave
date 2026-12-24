@@ -50,6 +50,7 @@ struct CPractice::SState
 	int m_LastCopyTick = -2;
 	bool m_Fresh = true;
 	bool m_SharingRescue = false;
+	bool m_SharingTrack = false;
 };
 
 CPractice::CPractice() = default;
@@ -283,6 +284,7 @@ bool CPractice::Restore(int Slot)
 	for(auto &Input : Data.m_aInput)
 		Release(Input);
 	Data.m_pWorld = Clone(*Data.m_apSlots[Slot], false);
+	++m_Take;
 	Data.m_Fresh = true;
 	Data.m_HammerTick = -1;
 	return true;
@@ -319,7 +321,44 @@ bool CPractice::Move(float X, float Y, bool KeepVelocity)
 		Core.m_Vel = vec2(0.f, 0.f);
 	pChar->SetCore(Core);
 	pChar->m_Pos = pChar->m_PrevPos = pChar->m_PrevPrevPos = Pos;
+	++m_Take;
 	return true;
+}
+
+void CPractice::ShareTrack(bool Enable)
+{
+	if(Active() && m_pData->m_SharingTrack != Enable)
+	{
+		m_pData->m_SharingTrack = Enable;
+		++m_Take;
+	}
+}
+
+size_t CPractice::Track(double *pResult) const
+{
+	if(!Active() || !m_pData->m_SharingTrack)
+		return 0;
+	const auto &Data = *m_pData;
+	pResult[0] = m_Take;
+	pResult[1] = Data.m_pWorld->GameTick();
+	size_t Size = 2;
+	// 仅提供可回看的位置、外观和钩线。观察者拿不到输入、存点或私有世界指针。
+	for(int Conn = 0; Conn < NUM_DUMMIES; ++Conn)
+	{
+		const int Id = Data.m_aIds[Conn];
+		if(Id < 0)
+			continue;
+		const auto *pChar = Data.m_pWorld->GetCharacterById(Id);
+		if(!pChar)
+			continue;
+		const auto &Core = *pChar->Core();
+		const double aRow[]{double(Conn), double(Id), Core.m_Pos.x, Core.m_Pos.y, Core.m_Vel.x, Core.m_Vel.y,
+			double(Core.m_ActiveWeapon), double(Core.m_HookState), Core.m_HookPos.x, Core.m_HookPos.y,
+			double(pChar->m_FreezeTime != 0 || Core.m_DeepFrozen)};
+		std::copy(std::begin(aRow), std::end(aRow), pResult + Size);
+		Size += std::size(aRow);
+	}
+	return Size > 2 ? Size : 0;
 }
 
 void CPractice::ShareRescue(bool Enable)

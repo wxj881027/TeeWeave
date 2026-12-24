@@ -40,6 +40,18 @@ void CBridge::RegisterPractice()
 	m_Platform.Register("practice.active", "->bool", "game.practice", "Whether this mod owns the local practice simulation.", [](void *pUser, const TwCall *pCall) {
 		return TwBool(static_cast<CBridge *>(pUser)->m_Practice.Owns(pCall->caller));
 	}, this);
+	m_Platform.Register("practice.share_track", "bool->bool", "game.practice", "Owner opt-in for practice.observe. Disabled by default. Clearing, restoring or moving starts another take.", [](void *pUser, const TwCall *pCall) {
+		auto &Sim = static_cast<CBridge *>(pUser)->m_Practice;
+		if(!Sim.Owns(pCall->caller))
+			return TwBool(false);
+		Sim.ShareTrack(pCall->args[0].number != 0.);
+		return TwBool(true);
+	}, this);
+	m_Platform.Register("practice.track", "->numbers", "practice.observe", "With owner consent: take, simulation tick, then rows of connection, ID, x/y, vx/vy, weapon, hook state, hook x/y, frozen. Empty if unavailable.", [](void *pUser, const TwCall *) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		const size_t Size = Self.m_Practice.Track(Self.m_aResult.data());
+		return TwNumbers(Self.m_aResult.data(), Size);
+	}, this);
 	m_Platform.Register("practice.share_rescue", "bool->bool", "game.practice", "Owner opt-in for practice.assist during this local session. Starts off and resets on exit.", [](void *pUser, const TwCall *pCall) {
 		auto &Sim = static_cast<CBridge *>(pUser)->m_Practice;
 		if(!Sim.Owns(pCall->caller))

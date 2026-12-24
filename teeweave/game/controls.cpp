@@ -257,7 +257,7 @@ void CBridge::RegisterControls()
 		const auto Target = Self.m_Game.m_Controls.m_aTargetPos[g_Config.m_ClDummy];
 		const auto &Camera = Self.m_Game.m_Camera;
 		const vec2 Origin = Self.m_WorldBasis == vec4(1.f, 0.f, 0.f, 1.f) ? Self.m_OriginalCenter : Camera.m_Center;
-		const auto Pos = Camera.m_Center + (Target - Origin) * Camera.m_Zoom;
+		const auto Pos = Camera.m_Center + (Target - Origin) * Self.m_CursorWorldScale * Camera.m_Zoom;
 		return Self.Values({Pos.x, Pos.y});
 	}, this);
 	m_Platform.Register("game.hook_line", "number->bool", "game.input", "Whether the original hook collision guide is held on main (0) or dummy (1) in gameplay.", [](void *pUser, const TwCall *pCall) {

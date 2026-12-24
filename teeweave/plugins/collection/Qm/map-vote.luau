@@ -2,10 +2,10 @@
 -- name=Qm 地图投票
 -- version=1.0.0
 -- default=0
--- permissions=game.vote,game.contacts
+-- permissions=game.vote,game.contacts,chat.send
 
 -- 跑图达到指定时间后参与换图投票，跳过已知的自己、好友和队友。
--- 操作 0.6 的发起人通常未知。按投票标题分类，自定义服务器可使用不同标题。
+-- 操作 0.6 的发起人通常未知。按投票标题分类，自定义服务器可使用不同标题。可在 F1 输入 tw_text qm.map-vote message 投票附言 ，需额外授权 chat.send。默认空，输入 - 清空。
 local o = weave.options
 local cfg = {
     minutes = o.slider("minutes", "最少跑图时间（分钟）", 5, 0, 180),
@@ -17,6 +17,20 @@ weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.vote") then print("等待授权 game.vote") return end
 if not weave.allowed("game.contacts") then print("等待授权 game.contacts") return end
 
+local defaults = {message = ""}
+local text = {}
+for key, value in pairs(defaults) do text[key] = weave.storage.read(key) or value end
+weave.on("options.text", function(key, value)
+    if defaults[key] == nil or #value > 150 then print("请检查参数名和长度") return end
+    local nextText = if value == "-" then defaults[key] else value
+    if weave.storage.write(key, nextText) then text[key] = nextText print("已更新", key) else print("保存失败", key) end
+end)
+if weave.allowed("chat.send") then
+    weave.on("vote.submitted",function()
+        local value=text.message
+        if value~="" then weave.chat.send(value) end
+    end)
+end
 local function teams()
     local out, a = {}, weave.world.teams()
     for i = 1, #a, 2 do out[a[i]] = a[i+1] end

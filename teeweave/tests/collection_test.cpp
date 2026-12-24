@@ -98,6 +98,9 @@ void Requests()
 	Request.Clear();
 	Check(Request.Set("failed", 7) && Request.Set("second", 7), "same proposal");
 	Check(Request.Resolve(Host, 9) == 7, "surviving owner of identical value");
+	std::string Notified;
+	Request.ForEachActive(Host, [&](const std::string &Owner) { Notified += Owner; });
+	Check(Notified == "second", "only the active requester is notified");
 	Request.Clear();
 	Check(Request.Set("first", 3) && !Request.Set("failed", 4), "tentative conflict");
 	Check(Request.Resolve(Host, 9) == 3, "failed owner cannot veto");

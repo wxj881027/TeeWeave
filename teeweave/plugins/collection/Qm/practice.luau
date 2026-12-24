@@ -12,6 +12,7 @@ local cfg = {
     slot = o.slider("slot", "存点槽", 1, 1, 4),
     rescue = o.choice("rescue", "冻结自动回点", 1, "关|自己冻结|两人都冻结"),
     share = o.choice("share", "允许已授权的练习自救插件协作", 1, "关|开"),
+    track = o.choice("track", "允许已授权插件读取练习轨迹", 1, "关|开"),
     delay = o.slider("delay", "冻结等待 (Tick)", 100, 10, 500),
     death = o.choice("death", "死亡格回点", 1, "开|关"),
     aim = o.slider("aim", "位移距离", 160, 32, 1000),
@@ -72,6 +73,7 @@ if weave.allowed("render.style") then
 end
 weave.on("options.changed",function(key, value)
     if key == "share" and p.active() then p.share_rescue(value == 2) end
+    if key == "track" and p.active() then p.share_track(value == 2) end
 end)
 local since, lastRescue
 local function reset() since,lastRescue = nil,nil end
@@ -112,6 +114,7 @@ weave.on("game.action",function(key, down)
         end
         reset()
         p.share_rescue(cfg.share == 2)
+        p.share_track(cfg.track == 2)
         report("已进入本地练习")
         return
     end

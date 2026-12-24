@@ -57,6 +57,16 @@ public:
 				return false;
 		return true;
 	}
+	// 只有请求真正提交后才给发起方回执，不向其他插件广播玩家的选择。
+	template<typename THost, typename F>
+	void ForEachActive(const THost &Host, F Notify) const
+	{
+		if(!m_First.m_Owner.empty() && Host.Active(m_First.m_Owner.c_str()))
+			Notify(m_First.m_Owner);
+		for(size_t i = 0; i < m_Used; ++i)
+			if(Host.Active(m_vOthers[i].m_Owner.c_str()))
+				Notify(m_vOthers[i].m_Owner);
+	}
 	template<typename THost>
 	T Resolve(const THost &Host, T Original) const
 	{

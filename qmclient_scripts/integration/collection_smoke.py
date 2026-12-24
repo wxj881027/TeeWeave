@@ -42,7 +42,7 @@ def check_mesh(image):
         print("Mesh colors and diagonal", middle, "skin colors", len(colors), flush=True)
 
 
-def check_roll(image, tilted):
+def check_roll(image, tilted, ratio=None):
     import math
     from PIL import Image
     with Image.open(image) as shot:
@@ -61,10 +61,58 @@ def check_roll(image, tilted):
             actual = rgb.getpixel((round(px), round(py)))
             if max(abs(a-b) for a,b in zip(color,actual)) > 8:
                 raise AssertionError((image, x, y, px, py, actual, color))
-        print("World and HUD", "tilted" if tilted else "reset", flush=True)
+        if not tilted:
+            x, y = round(w*0.24), round(h*0.22)
+            def red(u,v):
+                r,g,b = rgb.getpixel((u,v))
+                return r>240 and g<25 and b<25
+            width = sum(red(u,y) for u in range(x-42,x+43))
+            height = sum(red(x,v) for v in range(y-42,y+43))
+            if height<8 or abs(width/height - (w/h)/(ratio or w/h))>0.16:
+                raise AssertionError(("世界方块投影",ratio,width,height))
+        print("World and HUD", "tilted" if tilted else (ratio or "reset"), flush=True)
 
 
-def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, alias, mesh, presses, assist, journal, roll, draft, brush):
+def check_surfaces(work, send, log, event):
+    from PIL import Image
+
+    def green_pixels(name):
+        capture(work, send, log, name)
+        with Image.open(work / (name + ".png")) as image:
+            rgb = image.convert("RGB")
+            return sum(count for count, (r, g, b) in rgb.getcolors(image.width * image.height)
+                       if g > 169 and g > r + 102 and g > b + 78)
+
+    send("cl_overlay_entities 100")
+    send("tw_text qm.surfaces edge hook=00FF28|solid=00FF28|ice=00FF28|death=00FF28")
+    event("已更新")
+    visible = green_pixels("edges")
+    def toggle(command, expected):
+        after = len(log())
+        send(command + " qm.surfaces")
+        def resolved():
+            send("tw_list")
+            return "qm.surfaces | " + expected in log()[after:]
+        wait_for(resolved, "实体轮廓状态 " + expected)
+
+    toggle("tw_disable", "disabled")
+    hidden = green_pixels("original")
+    if visible < hidden + 250:
+        raise AssertionError(("实体描边开关", visible, hidden))
+    print("Entity edge pixels", visible, hidden, flush=True)
+    toggle("tw_enable", "active")
+    restored = green_pixels("edges-restored")
+    if restored < hidden + 250:
+        raise AssertionError(("重新加载后丢失描边色", restored, hidden))
+
+
+def run(options):
+    build, folder = options.build.resolve(), options.folder.resolve()
+    driver, selected, grants = options.driver, options.select, options.grants
+    practice, assist, auto_dummy = options.practice, options.assist, options.auto_dummy
+    partner, presses, alias = options.partner, options.presses, options.alias
+    mesh, roll, brush = options.mesh, options.roll, options.brush
+    draft, journal = options.draft, options.journal
     work = Path(tempfile.mkdtemp(dir=ROOT / "tmp", prefix="plugins-")) / driver
     print("Plugins:", work, flush=True)
     pipe = "TeeWeaveScene" + uuid.uuid4().hex
@@ -80,9 +128,11 @@ def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, 
         ids, policy = [], []
         available = {"game.input", "game.control", "game.guard", "game.partner", "game.fire", "game.pointer",
                      "camera.control", "render.style", "sound.filter", "render.filter", "assets.skin", "clock.local",
-                     "game.weapon", "chat.send", "chat.filter", "chat.respond", "chat.direct", "game.contacts",
+                     "game.weapon", "chat.send", "chat.filter", "chat.respond", "chat.direct", "chat.drafts", "game.contacts",
                      "game.vote", "game.team", "game.practice", "game.dummy", "game.kill", "game.emote",
                      "profile.alias", "game.spectate", "game.rescue", "game.practice_move", "practice.assist"}
+        if options.record:
+            available.add("practice.observe")
         if auto_dummy:
             available.add("network.dummy")
         if journal:
@@ -157,19 +207,26 @@ def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, 
             settings = storage / f"mod-qm.bounds-{digest}.dat"
             settings.write_text("tw.options=" + b"percent=10\n".hex() + "\n", encoding="ascii")
         if draft:
-            if not grants or practice or presses or partner or journal or "qm.resume" not in ids:
-                raise ValueError("草稿验证需要单独加载 qm.resume 并启用 --grants")
-            env["TW_TEST_DRAFT"] = "1"
-            subprocess.run([work / "twctl.exe", "grant", "test.projection", "chat.dismiss"],
-                           cwd=work, env=env, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
-        if assist:
-            if not practice or "arghena.rescue" not in ids:
-                raise ValueError("协作验证需要 --practice 和 arghena.rescue")
+            if not grants or practice or presses or partner or journal or ids not in (["qm.resume"], ["qm.drafts"]):
+                raise ValueError("草稿验证需要单独加载 qm.resume 或 qm.drafts 并启用 --grants")
+            env["TW_TEST_DRAFT"] = "2" if "qm.drafts" in ids else "1"
+            if env["TW_TEST_DRAFT"] == "1":
+                subprocess.run([work / "twctl.exe", "grant", "test.projection", "chat.dismiss"],
+                               cwd=work, env=env, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        recording = options.record
+        if recording and (not practice or "qm.recorder" not in ids):
+            raise ValueError("轨迹验证需要 --practice 和 qm.recorder")
+        if assist and (not practice or "arghena.rescue" not in ids):
+            raise ValueError("协作验证需要 --practice 和 arghena.rescue")
+        if assist or recording:
             storage = work / "TeeWeave/storage"
             storage.mkdir(exist_ok=True)
             digest = hashlib.sha256((mods / "qm.practice.luau").read_bytes()).hexdigest()
             settings = storage / f"mod-qm.practice-{digest}.dat"
-            settings.write_text("tw.options=" + b"share=2\n".hex() + "\n", encoding="ascii")
+            values = (b"share=2\n" if assist else b"") + (b"track=2\n" if recording == "shared" else b"")
+            if values:
+                settings.write_text("tw.options=" + values.hex() + "\n", encoding="ascii")
+        if assist:
             for flag in ("practice.assist", "game.practice", "game.practice_move"):
                 subprocess.run([work / "twctl.exe", "grant", "test.projection", flag], cwd=work, env=env, check=True,
                                timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -227,8 +284,16 @@ def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, 
                     if roll:
                         event("TW_ROLLED")
                     capture(work, send, log, "solo")
+                    if options.surfaces:
+                        if ids != ["qm.surfaces"]:
+                            raise ValueError("实体边缘验证请仅加载 qm.surfaces")
+                        check_surfaces(work, send, log, event)
                     if roll:
                         check_roll(work / "solo.png", True)
+                        send("+tw_action test.aspect")
+                        event("TW_ASPECT")
+                        capture(work, send, log, "aspect")
+                        check_roll(work / "aspect.png", False, 4/3)
                         send("+tw_action test.straight")
                         event("TW_UNROLLED")
                         capture(work, send, log, "straight")
@@ -303,6 +368,7 @@ def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, 
                         send("cl_dummy 1")
                         event("TW_VIEW_DUMMY", after)
                     elif draft:
+                        send("cl_chat_reset 1")
                         send("tw_enable test.advanced")
                         event("TW_DRAFT_ENTER")
                         event("TW_DRAFT_SENT")
@@ -349,25 +415,51 @@ def run(build, driver, folder, selected, grants, practice, auto_dummy, partner, 
                         start = point("+tw_action qm.practice", "已进入本地练习")
                         if assist:
                             event("TW_SHARED_TEE")
+                        if recording:
+                            action("+tw_action qm.rec", "已开始轨迹录制" if recording == "shared" else "请授权 practice.observe")
                         action("+tw_action qm.equip", "已选择练习武器")
                         action("tw_enable test.advanced", "TW_PRACTICE_NEUTRAL")
                         saved = point("+tw_action qm.save", "已存点")
                         capture(work, send, log, "practice")
+                        if recording == "shared":
+                            event("录制已满一秒")
+                            action("+tw_action qm.rec-pause", "轨迹录制暂停")
                         other = point("+tw_action qm.swap", "已切换练习角色")
                         back = point("+tw_action qm.swap", "已切换练习角色")
                         if other[0] == start[0] or back[0] != start[0] or saved[1] - start[1] < 80:
                             raise AssertionError((start, saved, other, back))
                         event("TW_VIEW_MAIN", len(log()))
+                        if recording == "shared":
+                            action("+tw_action qm.rec", "继续录制")
                         origin = point("+tw_action qm.origin", "已回点")
                         event("TW_VIEW_MAIN", len(log()))
                         loaded = point("kill", "已回点")
                         if origin != start or loaded != saved:
                             raise AssertionError((start, origin, saved, loaded))
                         print("Practice", start, saved, other, origin, loaded, flush=True)
+                        if recording == "shared":
+                            action("+tw_action qm.rec-stop", "已保存轨迹")
+                            store = list(storage.glob("mod-qm.recorder-*.dat"))
+                            if len(store) != 1:
+                                raise AssertionError("没有独立的轨迹存档")
+                            data = dict(line.split("=",1) for line in store[0].read_text().splitlines())
+                            record = bytes.fromhex(data["last"])
+                            if not record.startswith(b"TR1") or (record[69]-33)%4 != 3:
+                                raise AssertionError("首帧没有同时保存两条轨迹")
+                            print("Private recording", len(record), "bytes", flush=True)
+                        elif recording:
+                            if "已开始轨迹录制" in log() or list(storage.glob("mod-qm.recorder-*.dat")):
+                                raise AssertionError("未共享的练习被录制")
                         send("tw_practice_exit")
                         if assist:
                             event("TW_SHARED_GONE")
                         send("tw_disable test.advanced")
+                        if recording == "shared":
+                            action("tw_reload", "TW_VIEW_MAIN")
+                            action("+tw_action qm.ghost","轨迹回看开始")
+                            send("+tw_action qm.rec-pause")
+                            capture(work, send, log, "ghost")
+                            action("+tw_action qm.ghost","已退出轨迹回看")
                         action("cl_dummy 1", "TW_VIEW_DUMMY")
                     else:
                         send("tw_enable test.advanced")
@@ -424,6 +516,7 @@ if __name__ == "__main__":
     parser.add_argument("--grants", action="store_true")
     parser.add_argument("--practice", action="store_true")
     parser.add_argument("--assist", action="store_true")
+    parser.add_argument("--record", choices=("shared","private"))
     parser.add_argument("--journal", action="store_true")
     parser.add_argument("--auto-dummy", action="store_true")
     parser.add_argument("--partner", action="store_true")
@@ -432,9 +525,10 @@ if __name__ == "__main__":
     parser.add_argument("--roll", action="store_true")
     parser.add_argument("--draft", action="store_true")
     parser.add_argument("--brush", action="store_true")
+    parser.add_argument("--surfaces", action="store_true")
     parser.add_argument("--presses", action="store_true")
     args = parser.parse_args()
     for path in (args.build, args.folder):
         if ROOT not in path.resolve().parents:
             raise ValueError("仅接受工作区内的构建目录和测试脚本")
-    run(args.build.resolve(), args.driver, args.folder.resolve(), args.select, args.grants, args.practice, args.auto_dummy, args.partner, args.alias, args.mesh, args.presses, args.assist, args.journal, args.roll, args.draft, args.brush)
+    run(args)

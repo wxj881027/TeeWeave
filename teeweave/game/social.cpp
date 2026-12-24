@@ -200,7 +200,13 @@ void CBridge::SubmitActions()
 	ApplyActions();
 	const int Choice = m_Ballot.Resolve(m_Platform, 0);
 	if(Choice && Playing() && m_Game.m_Voting.IsVoting() && !m_Game.m_Voting.Submitted())
+	{
 		m_Game.m_Voting.Vote(Choice);
+		if(m_Platform.Listening("vote.submitted"))
+			m_Ballot.ForEachActive(m_Platform, [&](const std::string &Owner) {
+				m_Platform.EmitTo(Owner, "vote.submitted", {TwNumber(Choice)}, &m_Context);
+			});
+	}
 	int Locked = -1;
 	for(int Conn = 0; Conn < NUM_DUMMIES; ++Conn)
 	{
@@ -223,6 +229,11 @@ void CBridge::SubmitActions()
 
 void CBridge::RegisterSocial()
 {
+	m_Platform.Register("chat.drafts", "bool,bool->bool", "chat.drafts", "During tick, retain public or team chat after Escape. The client alone holds text in memory per connection and channel.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		const unsigned Bits = (pCall->args[0].number != 0. ? 1U : 0U) | (pCall->args[1].number != 0. ? 2U : 0U);
+		return TwBool(Self.m_pDismiss && Self.m_Game.Client()->State() == IClient::STATE_ONLINE && Self.m_Drafts.Add(pCall->caller, Bits));
+	}, this);
 	m_Platform.Register("chat.archive", "bool,number->bool", "files.chat", "Request local archive of current accepted player chat only. Include name, keep days 0..3650 (0 forever). One line per mod per event. Team and private channels still require read grants.", [](void *pUser, const TwCall *pCall) {
 		auto &Self = *static_cast<CBridge *>(pUser);
 		auto *pLine = Self.m_pDelivery;
@@ -252,6 +263,7 @@ void CBridge::RegisterSocial()
 	m_Platform.Event("team.invited", "number", "game.team", "Team number parsed from a DDNet server invitation. The server message itself remains private.");
 	m_Platform.Event("chat.review", "number,string", "chat.filter", "Visible incoming public chat before display, except your own. Hide only inside this callback.");
 	m_Platform.Event("chat.mention", "number,bool,bool", "chat.respond", "Public mention of your name: author ID, muted/foe, game in background. Does not include muted text.");
+	m_Platform.Event("vote.submitted", "number", "game.vote", "Only to a requesting plugin after its ballot was sent locally. Not a server acknowledgement.");
 	m_Platform.Event("vote.start", "string,number", "game.vote", "Vote description and caller ID, -1 if not available. No vote reason.");
 	m_Platform.Register("chat.mask", "number,number,number->bool", "chat.filter", "During chat.review: first and last byte (1-based, inclusive, whole UTF-8 characters), mode (0 once, 1 per code point, 2 per byte). Replaces with stars locally. Up to 256 ranges per line.", [](void *pUser, const TwCall *pCall) {
 		auto *pMask = static_cast<CBridge *>(pUser)->m_pMask;

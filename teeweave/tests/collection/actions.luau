@@ -287,3 +287,82 @@ do
     action("undo",true)
     assert(paint()==0)
 end
+
+-- 主身、分身和暂停分段。练习取样只在获得观察权限、且练习所有者开通共享时可用。
+do
+    local f=scenario("Qm/recorder",{focus=4,mode=3})
+    local function action(s) f.emit("game.action","qm."..s,true) end
+    f.clock[5]=6
+    local function tick(take,t,x)
+        f.track={take,t,0,5,x,75,3,0,3,5,x+26,74,0,1,6,155,57,0,0,2,0,0,0,1}
+        f.emit("frame",0.02)
+    end
+    action("rec")
+    tick(1,100,20)
+    action("rec-stop")
+    assert(not f.storage.last)
+    action("rec")
+    tick(1,105,25)
+    action("rec-pause")
+    tick(1,150,395)
+    action("rec")
+    for i=155,205,5 do tick(1,i,50+(i-155)) end
+    tick(2,101,130)
+    action("rec-stop")
+    assert(f.storage.last)
+    action("ghost")
+    f.emit("frame",0.01)
+    f.emit("camera.update")
+    assert(f.calls.center[1]==87.5 and f.calls.center[2]==66)
+    f.emit("world.after_foreground")
+    assert(f.calls.tee[1]==6 and f.calls.tee[2]==155)
+    f.emit("frame",0.15)
+    f.emit("camera.update")
+    assert(f.calls.center[1]==90,"恢复录制时不跨越暂停空档插值")
+    f.emit("frame",0.2)
+    f.emit("camera.update")
+    local moved=f.calls.center[1]
+    assert(moved>102 and moved<150)
+    action("rec-pause")
+    f.emit("frame",1)
+    f.emit("camera.update")
+    assert(f.calls.center[1]==moved)
+    action("rewind")
+    f.emit("frame",1.25)
+    f.emit("camera.update")
+    assert(f.calls.center[1]==127.5,"回点切段，上一段末尾不连接下一段")
+    f.emit("session.reset")
+    table.clear(f.calls)
+    f.mapId=string.rep("b",64)
+    action("ghost")
+    f.emit("frame",0.1)
+    f.emit("world.after_foreground")
+    assert(not f.calls.tee)
+    f.mapId=nil
+    f.storage.last=string.sub(f.storage.last,1,-2)
+    action("ghost")
+    f.emit("frame",0.1)
+    f.emit("world.after_foreground")
+    assert(not f.calls.tee,"截断的私有记录不能被绘制")
+end
+do
+    local f=scenario("Qm/recorder",{mode=2},{["practice.observe"]=true,["camera.control"]=true})
+    local function cmd(s) f.emit("game.action","qm."..s,true) end
+    f.track={1,50}
+    f.weave.practice.track=function() error("不得访问未授权的练习位置") end
+    cmd("rec")
+    f.change("source",2)
+    cmd("rec")
+    for i=101,115 do f.tick(i) f.emit("frame",0.02) end
+    cmd("rec-stop")
+    assert(not f.storage.last)
+    cmd("rec")
+    for i=116,175 do f.tick(i) f.emit("frame",0.02) end
+    cmd("rec-stop")
+    assert(f.storage.last)
+    cmd("ghost")
+    f.emit("frame",0.02)
+    f.emit("frame",9)
+    f.emit("world.after_foreground")
+    assert(f.calls.tee[2]==f.me[2] and not f.events["camera.update"])
+end

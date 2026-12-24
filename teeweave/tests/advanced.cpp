@@ -25,6 +25,7 @@ class CAdvanced
 	bool m_TestPresses = false;
 	bool m_TestPointer = false;
 	bool m_TestDraft = false;
+	bool m_DraftEscape = false;
 	bool m_TestBrush = false;
 	int m_BrushStage = 0;
 	int m_DraftStage = 0;
@@ -90,6 +91,16 @@ class CAdvanced
 			pConsole->ExecuteLine(m_DraftStage == 0 ? "chat all TW_PUBLIC_DRAFT" : "chat team TW_TEAM_DRAFT", IConsole::CLIENT_ID_UNSPECIFIED);
 			if(!Game.m_Chat.IsActive())
 				return TwError("test chat did not open");
+			if(m_DraftEscape)
+			{
+				IInput::CEvent Escape{};
+				Escape.m_Flags = IInput::FLAG_PRESS;
+				Escape.m_Key = KEY_ESCAPE;
+				CComponent *volatile pComponent = &Game.m_Chat;
+				pComponent->OnInput(Escape);
+				if(Game.m_Chat.IsActive())
+					return TwError("test escape did not close chat");
+			}
 			++m_DraftStage;
 			return TwNil();
 		}
@@ -261,7 +272,8 @@ public:
 		size_t Length = 0;
 		m_Walk = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_SCENE") == 0 && Length == 2 && aWalk[0] == '1';
 		m_TestBrush = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_BRUSH") == 0 && Length == 2 && aWalk[0] == '1';
-		m_TestDraft = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_DRAFT") == 0 && Length == 2 && aWalk[0] == '1';
+		m_TestDraft = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_DRAFT") == 0 && Length == 2 && (aWalk[0] == '1' || aWalk[0] == '2');
+		m_DraftEscape = m_TestDraft && aWalk[0] == '2';
 		m_TestPointer = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_POINTER") == 0 && Length == 2 && aWalk[0] == '1';
 		m_TestPresses = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_PRESSES") == 0 && Length == 2 && aWalk[0] == '1';
 		m_TestPartner = getenv_s(&Length, aWalk, sizeof(aWalk), "TW_TEST_PARTNER") == 0 && Length == 2 && aWalk[0] == '1';

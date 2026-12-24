@@ -215,6 +215,7 @@ private:
 	int m_PointerConnection = -1;
 	CRequest<bool> *m_pKill = nullptr;
 	CRequest<bool> *m_pDismiss = nullptr;
+	CFilterRequests m_Drafts;
 	bool m_Hammer = false;
 	bool m_HadFocus = false;
 	std::array<double, 6> m_Presses{-1., -1., -1., -1., -1., 0.};
@@ -242,11 +243,15 @@ private:
 		CRequest<std::array<double, 2>> m_Target;
 		CRequest<double> m_Zoom;
 		CRequest<double> m_Roll;
+		CRequest<std::array<double, 2>> m_Aspect;
 	};
 	SFrameCamera *m_pCamera = nullptr;
 	vec2 m_WorldCenter{0.f, 0.f};
 	vec2 m_OriginalCenter{0.f, 0.f};
 	float m_WorldZoom = 1.f;
+	float m_WorldAspect = 0.f;
+	vec2 m_CursorWorldScale{1.f, 1.f};
+	vec2 m_CursorHudScale{1.f, 1.f};
 	vec4 m_WorldBasis{1.f, 0.f, 0.f, 1.f};
 	bool m_ApplyCamera = false;
 	double m_FrameTime = 0.;

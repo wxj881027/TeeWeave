@@ -91,7 +91,7 @@ function scenario(name, params, denied)
     w.world.team_limit = function() return f.limit or 64 end
     w.team = {lock=f.record("lock"), join=f.record("join")}
     w.vote = {cast=f.record("cast")}
-    w.chat = {dismiss=f.record("dismiss"),archive=f.record("archive"),send=f.record("send"), direct=f.record("direct"), reply=f.record("reply"), hide=f.record("hide"), mask=f.record("mask")}
+    w.chat = {drafts=f.record("drafts"),dismiss=f.record("dismiss"),archive=f.record("archive"),send=f.record("send"), direct=f.record("direct"), reply=f.record("reply"), hide=f.record("hide"), mask=f.record("mask")}
     w.storage = {
         read = function(k) return f.storage[k] end,
         write = function(k, value) f.storage[k] = value return true end,
@@ -133,7 +133,7 @@ function scenario(name, params, denied)
     w.game.aim_world=function() return f.pointer or {160,96} end
     w.world.motion=function(zone) return f.motion or {0.5,10,2,0.5,5,1.5,0.95,550,2000,1.4} end
     w.game.controls = function() return f.controls or {0,0,0,0,120,0} end
-    w.camera = {center=f.record("center"),pan=f.record("pan"),zoom=f.record("zoom"),roll=f.record("roll")}
+    w.camera = {aspect=f.record("aspect"),center=f.record("center"),pan=f.record("pan"),zoom=f.record("zoom"),roll=f.record("roll")}
     w.profile = {alias=f.record("alias")}
     w.chat.whisper_from = f.record("whisper")
     w.sound = {mute=f.record("mute")}
@@ -190,9 +190,10 @@ function scenario(name, params, denied)
     w.practice = {
         active=function() return f.practicing or false end, player=function(conn) return (f.copies or {})[conn] or {} end,
         items=function() return {} end,
+        track=function() return f.track or {} end,
         rescue_target=function() return f.rescueTarget or {} end,
     }
-    for _,op in ipairs({"begin","stop","equip","save","restore","swap","move","share_rescue","rescue"}) do w.practice[op]=f.record("practice_"..op) end
+    for _,op in ipairs({"begin","stop","equip","save","restore","swap","move","share_rescue","share_track","rescue"}) do w.practice[op]=f.record("practice_"..op) end
     f.geometry,f.vertices = {},{}
     local function check(row)
         assert(#row%6==0 and #row<=6144,"绘制批次长度错误")

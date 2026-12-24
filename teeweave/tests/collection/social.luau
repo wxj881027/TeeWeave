@@ -237,3 +237,77 @@ do
         assert((f.calls.hide~=nil)==(i==7 or i==9))
     end
 end
+
+do
+    local f=scenario("Qm/drafts")
+    f.tick(101)
+    assert(f.calls.drafts[1] and f.calls.drafts[2])
+    f.change("mode",2)
+    f.tick(102)
+    assert(f.calls.drafts[1] and not f.calls.drafts[2])
+    local blocked=scenario("Qm/drafts",nil,{["chat.drafts"]=true})
+    blocked.tick(101)
+    assert(not blocked.calls.drafts)
+end
+
+do
+    local f=scenario("Qm/mentions")
+    f.names[5]="栗子"
+    f.emit("chat.review",2,"@栗子，来玩吗")
+    f.emit("chat.review",2,"栗子!")
+    assert(not f.calls.hide)
+    f.emit("chat.review",2,"小栗子")
+    assert(f.calls.hide)
+    table.clear(f.calls)
+    f.emit("options.text","aliases","火花|Will")
+    f.emit("chat.review",2,"WILL: wait")
+    f.change("friends",1)
+    f.contacts={6,1,0,0,0}
+    f.emit("chat.review",6,"其他聊天")
+    assert(not f.calls.hide)
+    f.change("at",2)
+    f.emit("chat.review",2,"@栗子")
+    assert(f.calls.hide)
+end
+
+do
+    local f=scenario("Qm/regex")
+    local function rule(pattern) f.emit("options.text","pattern",pattern) end
+    local function hidden(line)
+        table.clear(f.calls)
+        f.emit("chat.review",7,line)
+        return f.calls.hide~=nil
+    end
+    assert(not hidden("广告"))
+    rule("^(广告|推广)[0-9]+$")
+    assert(hidden("广告3") and hidden("推广000") and not hidden("广告") and not hidden("推广9x"))
+    rule("[")
+    assert(hidden("广告3") and f.storage.pattern=="^(广告|推广)[0-9]+$")
+    rule("a(b|cd)?e")
+    assert(hidden("no: Ae") and hidden("abe!") and hidden("acDE") and not hidden("abcde"))
+    f.change("case",2)
+    assert(not hidden("AbE"))
+    rule("\\w+\\s+[^a-z]\\d+\\.")
+    assert(hidden("hello  茶4.") and not hidden("hi  a3."))
+    rule("^(a+|aa+)*b$")
+    assert(not hidden(string.rep("a",240)) and hidden(string.rep("a",240).."b"))
+    rule("^(猫?)*犬$")
+    assert(hidden("猫猫犬") and hidden("犬") and not hidden("猫"))
+    rule("^.好$")
+    assert(hidden("你好") and not hidden("你们好"))
+    f.change("action",2)
+    assert(not hidden("你好") and hidden("你们好"))
+    rule("-")
+    assert(not hidden("保留"))
+end
+
+do
+    for _,denied in ipairs({true,false}) do
+        local f=scenario("Qm/map-vote",{minutes=0},{["chat.send"]=denied})
+        f.emit("options.text","message","正在跑图")
+        f.emit("vote.start","Map: Test",8)
+        assert(f.calls.cast and not f.calls.send)
+        f.emit("vote.submitted",-1)
+        assert(denied and not f.calls.send or not denied and f.calls.send[1]=="正在跑图")
+    end
+end

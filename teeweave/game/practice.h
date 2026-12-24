@@ -18,6 +18,7 @@ class CPractice
 	std::unique_ptr<SState> m_pData;
 	std::string m_Owner;
 	int m_Connection = -1;
+	unsigned m_Take = 0;
 	void CloneCollision(CGameClient &Game);
 	std::unique_ptr<CGameWorld> Clone(CGameWorld &Source, bool FromGame);
 
@@ -37,6 +38,8 @@ public:
 	bool Move(float X, float Y, bool KeepVelocity);
 	bool Equip(int Weapon);
 	void ShareRescue(bool Enable);
+	void ShareTrack(bool Enable);
+	size_t Track(double *pResult) const;
 	size_t ReadRescue(double *pResult) const;
 	bool Rescue(int Id, float X, float Y);
 	size_t Read(int Conn, double *pResult) const;

@@ -149,7 +149,7 @@ void CChat::Reset()
 	m_ServerCommandsNeedSorting = false;
 	m_aCurrentInputText[0] = '\0';
 	DisableMode();
-	m_aaSuspendedDrafts[0][0] = m_aaSuspendedDrafts[1][0] = 0;
+	ClearDrafts();
 	m_vServerCommands.clear();
 	std::fill(std::begin(m_aLastSoundPlayed), std::end(m_aLastSoundPlayed), 0);
 }
@@ -163,6 +163,8 @@ void CChat::OnStateChange(int NewState, int OldState)
 {
 	if(OldState <= IClient::STATE_CONNECTING)
 		Reset();
+	else if(NewState <= IClient::STATE_CONNECTING)
+		ClearDrafts();
 }
 
 void CChat::ConSay(IConsole::IResult *pResult, void *pUserData)
@@ -188,12 +190,12 @@ void CChat::ConChat(IConsole::IResult *pResult, void *pUserData)
 		log_error("chat", "expected all or team as mode");
 
 	const char *pPrefill = pResult->GetString(1);
-	if(Opening && Chat.IsActive() && !pPrefill[0] && Chat.m_aaSuspendedDrafts[Chat.m_Mode == MODE_TEAM][0])
+	auto &Draft = Chat.m_aaDrafts[g_Config.m_ClDummy][Chat.m_Mode == MODE_TEAM];
+	if(Opening && Chat.IsActive() && !pPrefill[0] && Draft.m_aText[0])
 	{
 		// 只有再次打开同一频道时恢复。带预填内容的绑定保留优先权。
-		auto &aDraft = Chat.m_aaSuspendedDrafts[Chat.m_Mode == MODE_TEAM];
-		Chat.m_Input.Set(aDraft);
-		aDraft[0] = 0;
+		Chat.m_Input.Set(Draft.m_aText);
+		Draft = {};
 	}
 	else if(pPrefill[0] || g_Config.m_ClChatReset)
 		Chat.m_Input.Set(pPrefill);
@@ -287,9 +289,12 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 
 	if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
 	{
+		const bool Keep = (m_DraftChannels & (m_Mode == MODE_TEAM ? 2U : 1U)) != 0;
+		if(Keep)
+			SaveDraft(true);
 		DisableMode();
 		GameClient()->OnRelease();
-		if(g_Config.m_ClChatReset)
+		if(Keep || g_Config.m_ClChatReset)
 		{
 			m_Input.Clear();
 			m_pHistoryEntry = nullptr;
@@ -568,12 +573,39 @@ void CChat::EnableMode(int Team)
 	}
 }
 
+void CChat::ClearDrafts()
+{
+	m_DraftChannels = 0;
+	for(auto &aChannel : m_aaDrafts)
+		for(auto &Draft : aChannel)
+			Draft = {};
+}
+
+void CChat::SetDraftChannels(unsigned Channels)
+{
+	if(m_DraftChannels == Channels)
+		return;
+	m_DraftChannels = Channels;
+	// 撤销手动收起策略只清理该策略保留的草稿，不丢弃自动收起时没发出的文字。
+	for(auto &aChannel : m_aaDrafts)
+		for(unsigned Channel = 0; Channel < 2; ++Channel)
+			if(aChannel[Channel].m_Escape && (Channels & (1U << Channel)) == 0)
+				aChannel[Channel] = {};
+}
+
+void CChat::SaveDraft(bool Escape)
+{
+	auto &Draft = m_aaDrafts[g_Config.m_ClDummy][m_Mode == MODE_TEAM];
+	str_copy(Draft.m_aText, m_Input.GetString());
+	Draft.m_Escape = Escape;
+}
+
 void CChat::SuspendInput()
 {
 	if(!IsActive() || !m_Input.IsActive() || Input()->HasComposition())
 		return;
 	// 宿主独占草稿。插件不能读到文字，不能提交消息，也不能接管其他编辑框。
-	str_copy(m_aaSuspendedDrafts[m_Mode == MODE_TEAM], m_Input.GetString());
+	SaveDraft(false);
 	DisableMode();
 	m_Input.Clear();
 	m_pHistoryEntry = nullptr;

@@ -243,6 +243,7 @@ protected:
 	int m_ScreenWidth;
 	int m_ScreenHeight;
 	int m_ViewportX = 0;
+	float m_WorldAspect = 0.f;
 	int m_DrawableWidth;
 	int m_DrawableHeight;
 	int m_ScreenRefreshRate;
@@ -277,7 +278,14 @@ public:
 	int ScreenWidth() const { return m_ScreenWidth; }
 	int ScreenHeight() const { return m_ScreenHeight; }
 	vec2 ScreenSize() const { return vec2(m_ScreenWidth, m_ScreenHeight); }
-	float ScreenAspect() const { return (float)ScreenWidth() / (float)ScreenHeight(); }
+	// 只在主世界组件的绘制范围内暂借宽高比。像素尺寸、窗口和 HUD 保持原值。
+	float ScreenAspect() const { return m_WorldAspect > 0.f ? m_WorldAspect : (float)ScreenWidth() / (float)ScreenHeight(); }
+	float SetWorldAspect(float Aspect)
+	{
+		const float Previous = m_WorldAspect;
+		m_WorldAspect = Aspect;
+		return Previous;
+	}
 	float ScreenHiDPIScale() const { return m_ScreenHiDPIScale; }
 	int WindowWidth() const { return m_ScreenWidth / m_ScreenHiDPIScale; }
 	int WindowHeight() const { return m_ScreenHeight / m_ScreenHiDPIScale; }
