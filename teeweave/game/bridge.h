@@ -3,6 +3,7 @@
 
 #include "internal.h"
 
+#include <core/mod_page.h>
 #include <core/platform.h>
 #include <engine/graphics.h>
 #include <engine/input.h>
@@ -35,11 +36,14 @@ public:
 	bool RenderMap(bool Foreground, const CRenderLayerParams &Params);
 	void RenderComponent(CComponent *pComponent);
 	bool ReplaceScoreboard();
+	const char *ManagerProvider() const { return m_ModPage.Provider(); }
+	bool ManagerPage(const CScreenRect &Area, const SPageFrame &Frame, CModPage::SAction &Action);
 	void Options(const char *pId, const CScreenRect &Area, vec2 Cursor, bool Clicked, bool Held);
 
 private:
 	CGameClient &m_Game;
 	CPlatform m_Platform;
+	CModPage m_ModPage;
 	SGameContext m_Context;
 	bool m_Running = false;
 	bool m_HasMap = false;
@@ -120,7 +124,12 @@ private:
 	bool InWorld() const;
 	bool Playing() const;
 	bool ShowHud() const;
-	bool Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::initializer_list<TwValue> Args);
+	struct SPageDraw
+	{
+		const SPageFrame &m_Frame;
+		CModPage::SAction &m_Action;
+	};
+	bool Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::initializer_list<TwValue> Args, SPageDraw *pPage = nullptr);
 
 	// 对动态参数做范围检查后再窄化，避免脚本用 NaN 或极端数值触发未定义行为。
 	static bool Fits(double Value, double Max = 16777216.0)

@@ -47,7 +47,13 @@ def verify(package, driver):
             return log
 
         listing = ctl("list")
-        if listing.count("  luau  disabled  ") != 5 or "DLL" in listing:
+        center = work / "TeeWeave/mods/mod_center.luau"
+        if center.is_file():
+            if center.read_bytes() != (ROOT / "teeweave/plugins/mod_center.luau").read_bytes():
+                raise RuntimeError("插件中心与独立包内容不符")
+            if "mod.center  luau  disabled  " not in listing:
+                raise RuntimeError("插件中心必须由玩家自行开启")
+        if listing.count("  luau  disabled  ") != 5 + int(center.is_file()) or "DLL" in listing:
             raise RuntimeError(listing)
         # 空目录可能被解压工具跳过，保留副本以确认程序能自行创建 save。
         (work / "save").rename(work / "empty-save")

@@ -20,7 +20,7 @@ CHAPTERS = {
     "原生开发": ["native", "rendering"],
     "查阅和排错": ["reference", "troubleshooting"],
 }
-MEDIA = ("scene", "apart", "mini-options", "manage", "comet", "bubbles", "renderer",
+MEDIA = ("center", "scene", "apart", "mini-options", "manage", "comet", "bubbles", "renderer",
          "speed", "speed-options", "hello", "background")
 SAMPLES = {
     "hello.luau", "velocity.luau", "my_speed.luau", "font_demo.luau", "preview.luau",

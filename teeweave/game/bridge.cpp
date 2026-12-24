@@ -1,5 +1,6 @@
 #include "bridge.h"
 
+#include <base/str.h>
 #include <base/time.h>
 
 #include <engine/client/keyboard.h>
@@ -18,6 +19,7 @@ namespace tw
 {
 CBridge::CBridge(CGameClient &Game) :
 	m_Game(Game),
+	m_ModPage(m_Platform),
 	m_Context{&Game, nullptr},
 	m_aSettings{{
 		{"cl_showhud", &g_Config.m_ClShowhud, 0, 1, {}},
@@ -29,9 +31,10 @@ CBridge::CBridge(CGameClient &Game) :
 	}}
 {
 	m_Platform.ConsoleInit(Game.Console());
-	Game.Console()->Register("tw_settings", "", CFGFLAG_CLIENT | CFGFLAG_STORE, [](IConsole::IResult *, void *pUser) {
-		static_cast<CBridge *>(pUser)->m_Game.m_Menus.OpenTeeWeave();
-	}, this, "Open the TeeWeave mod settings");
+	Game.Console()->Register("tw_settings", "?s[view]", CFGFLAG_CLIENT | CFGFLAG_STORE, [](IConsole::IResult *pResult, void *pUser) {
+		const bool Original = pResult->NumArguments() && !str_comp(pResult->GetString(0), "original");
+		static_cast<CBridge *>(pUser)->m_Game.m_Menus.OpenTeeWeave(nullptr, Original);
+	}, this, "Open the TeeWeave mod settings. Use tw_settings original to bypass page mods");
 	Game.Console()->Register("tw_options", "s[id]", CFGFLAG_CLIENT | CFGFLAG_STORE, [](IConsole::IResult *pResult, void *pUser) {
 		auto &Self = *static_cast<CBridge *>(pUser);
 		Self.m_Game.m_Menus.OpenTeeWeave(pResult->GetString(0));
@@ -164,7 +167,7 @@ void CBridge::Frame()
 	}
 }
 
-bool CBridge::Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::initializer_list<TwValue> Args)
+bool CBridge::Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::initializer_list<TwValue> Args, SPageDraw *pPage)
 {
 	auto *pGraphics = m_Game.Graphics();
 	if(!pGraphics->BeginExtensionDraw())
@@ -202,6 +205,8 @@ bool CBridge::Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::
 	pText->TextOutlineColor(pText->DefaultTextOutlineColor());
 	m_Drawing = true;
 	m_ScreenDraw = !WorldSpace && !m_Panel.m_pOwner;
+	if(pPage)
+		return m_ModPage.Render(pPage->m_Frame, pPage->m_Action);
 	if(m_Panel.m_pOwner)
 	{
 		m_Platform.EmitTo(m_Panel.m_pOwner, pEvent, Args, &m_Context);
@@ -210,6 +215,18 @@ bool CBridge::Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::
 	if(pSlot)
 		return m_Platform.Replace(pSlot, pEvent, Args, &m_Context);
 	return m_Platform.Emit(pEvent, Args, &m_Context);
+}
+
+bool CBridge::ManagerPage(const CScreenRect &Area, const SPageFrame &Frame, CModPage::SAction &Action)
+{
+	const char *pOwner = ManagerProvider();
+	if(!pOwner || m_Drawing || Area.Width() <= 0.f || Area.Height() <= 0.f)
+		return false;
+	SPageDraw Page{Frame, Action};
+	m_Panel = {pOwner, Area, CScreenRect(0, 0, Area.Width(), Area.Height())};
+	const bool Handled = Draw("manager.replace", "manager", false, {}, &Page);
+	m_Panel.m_pOwner = nullptr;
+	return Handled;
 }
 
 void CBridge::Options(const char *pId, const CScreenRect &Area, vec2 Cursor, bool Clicked, bool Held)

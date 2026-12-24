@@ -586,6 +586,15 @@ protected:
 	void RenderSettingsGeneral(CUIRect MainView);
 	void RenderSettingsTeeWeave(CUIRect MainView);
 	void RenderTeeWeaveOptions(CUIRect MainView);
+	bool RenderTeeWeaveManager(CUIRect MainView, const char *pFeedback);
+	CLineInputBuffered<96> m_TwManagerSearch;
+	bool m_TwOriginal = false;
+	int64_t m_TwManagerLastFrame = 0;
+	char m_aTwSelected[65]{};
+	char m_aTwFocus[65]{};
+	char m_aTwPressOwner[65]{};
+	char m_aTwPageMessage[128]{};
+	int64_t m_TwPageMessageUntil = 0;
 	int m_TwOptionPage = 0;
 	bool m_TwCustomOptions = false;
 	int64_t m_TwOptionErrorUntil = 0;
@@ -679,7 +688,7 @@ public:
 
 	bool IsInit() const { return m_IsInit; }
 
-	void OpenTeeWeave(const char *pOptions = nullptr);
+	void OpenTeeWeave(const char *pOptions = nullptr, bool Original = false);
 	bool ReviewingTeeWeave() const;
 	bool IsActive() const { return m_MenuActive; }
 	void SetActive(bool Active);

@@ -13,12 +13,18 @@
 
 #include <algorithm>
 
-void CMenus::OpenTeeWeave(const char *pOptions)
+void CMenus::OpenTeeWeave(const char *pOptions, bool Original)
 {
 	// 通过控制台直接切换时，不能将上一页尚未松开的滑块提交给另一个 Mod。
 	if(m_aTwOptions[0])
 		Ui()->SetActiveItem(nullptr);
 	str_copy(m_aTwOptions, pOptions && str_length(pOptions) < int(sizeof(m_aTwOptions)) ? pOptions : "");
+	m_TwOriginal = Original;
+	if(!pOptions)
+		m_TwManagerSearch.Clear();
+	m_aTwPressOwner[0] = 0;
+	m_aTwFocus[0] = 0;
+	m_TwManagerLastFrame = 0;
 	m_TwOptionPage = 0;
 	m_TwCustomOptions = false;
 	m_TwOptionErrorUntil = 0;
@@ -69,7 +75,6 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 	};
 
 	static CListBox s_List;
-	static std::string s_Selected;
 	static CButtonContainer s_Folder, s_Reload, s_Export, s_Toggle;
 	static int64_t s_FeedbackUntil = 0;
 	static bool s_Exported = false;
@@ -140,7 +145,29 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 	const int Count = static_cast<int>(std::count_if(vMods.begin(), vMods.end(),
 		RunningNow));
 	str_format(aText, sizeof(aText), Text("TeeWeave " TW_VERSION "    %d / %d running", "TeeWeave " TW_VERSION "    %d / %d 运行中"), Count, static_cast<int>(vMods.size()));
-	Label(Title, aText, 17.0f);
+	const auto *pProvider = GameClient()->m_pTeeWeave->ManagerProvider();
+	const bool Page = pProvider && !m_TwOriginal;
+	if(pProvider)
+	{
+		// 搜索、退出替换页和目录操作始终在宿主区域，页面没有键盘、路径或授权弹窗的所有权。
+		static CButtonContainer s_SwitchPage;
+		CUIRect Switch;
+		Title.VSplitRight(100.f, &Title, &Switch);
+		Title.VSplitRight(8.f, &Title, nullptr);
+		if(DoButton_Menu(&s_SwitchPage, Page ? Text("Original", "原版管理") : Text("Mod page", "插件中心"), 0, &Switch))
+		{
+			m_TwOriginal = Page;
+			m_TwManagerSearch.Clear();
+			m_TwManagerSearch.Deactivate();
+			if(!Page)
+				str_copy(m_aTwFocus, m_aTwSelected);
+			return;
+		}
+	}
+	if(Page)
+		Ui()->DoEditBox_Search(&m_TwManagerSearch, &Title, 14.f, !GameClient()->m_GameConsole.IsActive());
+	else
+		Label(Title, aText, 17.0f);
 	if(DoButton_Menu(&s_Folder, Text("Mods folder", "打开目录"), 0, &Folder))
 	{
 		const auto Root = tw::CCatalog::DefaultRoot();
@@ -161,11 +188,19 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 		s_FeedbackUntil = time_get() + time_freq() * 4;
 	}
 
-	CUIRect Hint;
-	MainView.HSplitBottom(24.0f, &MainView, &Hint);
 	const char *pHint = Text("Add a .luau file and scan mods. Use F1 tw_reload to restart all mods. Trust DLLs via twctl only.", "放入 .luau 后刷新目录。F1 输入 tw_reload 可重启全部 Mod。原生 DLL 拥有进程权限，需用 twctl 信任。");
 	if(time_get() < s_FeedbackUntil)
 		pHint = s_Exported ? Text("Saved TeeWeave/api.md and TeeWeave/weave.d.luau", "已导出 TeeWeave/api.md 和 TeeWeave/weave.d.luau") : Text("Export failed. Check folder permissions.", "导出失败，请检查目录写入权限。");
+	if(Page)
+	{
+		if(RenderTeeWeaveManager(MainView, time_get() < s_FeedbackUntil ? pHint : ""))
+			return;
+		// 失败页可能已提交绘制。立即覆盖内容区，并从下一帧保留宿主入口。
+		m_TwOriginal = true;
+		MainView.Draw(ColorRGBA(0.07f, 0.1f, 0.14f, 1.f), IGraphics::CORNER_ALL, 0.f);
+	}
+	CUIRect Hint;
+	MainView.HSplitBottom(24.0f, &MainView, &Hint);
 	Label(Hint, pHint, 13.0f);
 	if(vMods.empty())
 	{
@@ -177,7 +212,7 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 	MainView.HSplitBottom(151.0f, &MainView, &Details);
 	MainView.HSplitBottom(8.0f, &MainView, nullptr);
 	// 以稳定 ID 保留选择。目录刷新后列表下标和对象地址都可能变化。
-	const auto Found = std::find_if(vMods.begin(), vMods.end(), [](const auto &Mod) { return Mod.m_Id == s_Selected; });
+	const auto Found = std::find_if(vMods.begin(), vMods.end(), [this](const auto &Mod) { return Mod.m_Id == m_aTwSelected; });
 	int Selected = Found == vMods.end() ? 0 : static_cast<int>(Found - vMods.begin());
 	s_List.DoStart(40.0f, static_cast<int>(vMods.size()), 1, 3, Selected, &MainView);
 	for(const auto &Mod : vMods)
@@ -204,7 +239,7 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 	}
 	Selected = std::clamp(s_List.DoEnd(), 0, static_cast<int>(vMods.size() - 1));
 	const auto &Mod = vMods[Selected];
-	s_Selected = Mod.m_Id;
+	str_copy(m_aTwSelected, Mod.m_Id.c_str());
 	Details.Draw(ColorRGBA(0, 0, 0, 0.23f), IGraphics::CORNER_ALL, 6.0f);
 	Details.Margin(10.0f, &Details);
 	CUIRect Row, Name, Toggle;
@@ -265,9 +300,9 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 		RenderTeeWeavePermission(Row, Selected);
 	}
 
-	static CButtonContainer s_aSlots[4];
-	static constexpr const char *s_apNames[] = {"hud", "scoreboard", "map", "backend"};
-	const float Width = Details.w / 4.0f;
+	static constexpr const char *s_apNames[] = {"hud", "scoreboard", "map", "backend", "manager"};
+	static CButtonContainer s_aSlots[std::size(s_apNames)];
+	const float Width = Details.w / std::size(s_apNames);
 	for(size_t i = 0; i < std::size(s_apNames); ++i)
 	{
 		const auto *pSlot = s_apNames[i];
