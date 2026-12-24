@@ -1,3 +1,42 @@
+# TeeWeave
+
+TeeWeave 是基于 [DDNet 20.3](https://github.com/ddnet/ddnet/tree/fbe42487e32f5250f54c95fd28efe6786b89aa01) 的 Windows x64 客户端。玩家用一份客户端组合不同作者的 Mod，作者可以发布单文件 Luau 脚本、独立原生 DLL 或绑定具体构建的底层扩展。这个项目不依赖 QmClient。
+
+当前为 `0.1.0-dev` 开发预览。官方协议版本沿用 DDNet，公开 SDK 的 ABI 为 `1.0`。本仓库保留上游授权与资源署名，客户端关闭上游自动更新与文件关联注册。
+
+## 先试一个 Mod
+
+1. 在可写目录解压 Windows 包，运行 `TeeWeave.exe`。打开设置中的 **TeeWeave**，也可以按 F1 输入 `tw_settings`。
+2. 五份示例均默认关闭。启用 **公开聊天气泡**，点 **选项** 调整样式。进入地图发送一句公开聊天即可看到效果。
+3. 点 **打开目录**，把自己的 `.luau` 放在 `TeeWeave/mods/`，点 **刷新目录**。修改或移走脚本后重复这个操作。F1 输入 `tw_list` 可以查看状态。
+4. 初次尝试原生扩展请先阅读[信任与权限](teeweave/mods/README.md)。DLL 能以当前用户的权限运行，玩家必须单独核对并信任。示例 DLL 仅放在便携包的 `SDK/` 中。
+
+| 目标 | 入口 |
+| --- | --- |
+| 自己或让 AI 写一个脚本 | [Luau 指南与参考 Mod](teeweave/examples/README.md) · 游戏内 `tw_api` 导出当前 API 与类型声明 |
+| 用 C++ 编写独立 DLL | [SDK 与 ABI](teeweave/README.md) · [计数器和事件](teeweave/native-example/plugin.cpp) · [分块地图渲染器](teeweave/map-example/tiles.cpp) |
+| 访问客户端内部对象或接管后端 | [构建专属上下文](teeweave/game/internal.h) · [图形后端](teeweave/backend/README.md) |
+| 编译、测试与打包 | [Windows 开发指南](docs/规格/Windows开发.md) |
+| 维护宿主与跟进上游 | [架构和边界](docs/规格/TeeWeave.md) · [Windows 验证记录](docs/归档/Windows验证.md) |
+
+如果只编译公开 SDK 示例，解压 `TeeWeave-Windows-x64-SDK.zip` 即可，参见包内 `SDK/README.md`。使用构建专属 C++ 对象还需要目标客户端的源码与生成头文件。
+
+## 从源码构建
+
+在含有 TeeWeave 源码的分支根目录打开 CMD。需要 Visual Studio 2022 C++ 生成工具、Windows SDK、Python 3、Rust MSVC、CMake、Ninja 和 Vulkan SDK。仅使用 OpenGL 时可以改为 `-DVULKAN=OFF`。
+
+```bat
+git submodule update --init --recursive
+qmclient_scripts\cmake-windows.cmd -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSERVER=ON -DTOOLS=OFF -DDOWNLOAD_GTEST=OFF -DVULKAN=ON -DPREFER_BUNDLED_LIBS=ON
+qmclient_scripts\cmake-windows.cmd --build build --target game-client game-server tw_check_bins -j 8
+ctest --test-dir build -C Release --output-on-failure --timeout 25
+```
+
+`build/TeeWeave.exe` 与 `build/twctl.exe` 是开发客户端和管理工具。开发构建没有预置 Mod。下面保留了导入时的 DDNet 文档，其中平台、CI、下载和社区链接指向上游。
+
+<details>
+<summary>DDNet 20.3 上游 README</summary>
+
 [![DDraceNetwork](https://ddnet.org/ddnet-small.png)](https://ddnet.org)
 
 [![Build status](https://github.com/ddnet/ddnet/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/ddnet/ddnet/actions/workflows/build.yml?branch=master)
@@ -240,3 +279,5 @@ cp -R other/vim/* ~/.config/nvim/
 ## Precompiled Headers
 
 By default precompiled headers are used for common system includes, see `src/pch.h`. In CI the Ubuntu 22.04 build disables precompiled headers to ensure we don't break compilation by forgetting includes. You might want to disable precompiled headers locally instead, at the cost of slower compile times, by setting `-DPRECOMPILE_HEADERS=OFF` in `cmake`.
+
+</details>
