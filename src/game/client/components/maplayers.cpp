@@ -46,13 +46,16 @@ void CMapLayers::OnMapLoad()
 	m_EnvEvaluator = CEnvelopeState(m_pLayers->Map(), m_OnlineOnly);
 	m_EnvEvaluator.OnInterfacesInit(GameClient());
 	// 替换只接管游戏前景和背景，菜单地图、实体模式专用背景保持独立。
-	m_UsingExternalRenderer = (this == &GameClient()->m_MapLayersBackground || this == &GameClient()->m_MapLayersForeground) && GameClient()->m_pTeeWeave->HasMapRenderer();
-	if(m_UsingExternalRenderer)
+	m_SceneUsed = false;
+	m_RendererLoaded = false;
+	const bool External = (this == &GameClient()->m_MapLayersBackground || this == &GameClient()->m_MapLayersForeground) && GameClient()->m_pTeeWeave->HasMapRenderer();
+	if(External)
 	{
 		m_MapRenderer.Clear();
 		return;
 	}
 	m_MapRenderer.Load(m_Type, m_pLayers, m_pImages, &m_EnvEvaluator, ProgressBarCallback, true);
+	m_RendererLoaded = true;
 }
 
 void CMapLayers::OnStateChange(int NewState, int OldState)
@@ -60,8 +63,29 @@ void CMapLayers::OnStateChange(int NewState, int OldState)
 	if(NewState < IClient::STATE_ONLINE && m_pLayers == Layers())
 	{
 		m_MapRenderer.Clear();
-		m_UsingExternalRenderer = false;
+		m_RendererLoaded = false;
+		m_SceneUsed = false;
 	}
+}
+
+void CMapLayers::EnsureRenderer()
+{
+	if(!m_RendererLoaded)
+	{
+		m_MapRenderer.Load(m_Type, m_pLayers, m_pImages, &m_EnvEvaluator, std::nullopt, true);
+		m_RendererLoaded = true;
+	}
+}
+
+void CMapLayers::RenderScene(vec2 Center, float Zoom)
+{
+	// 复用本帧的包络时间和贴图。独立视角不重复触发外部地图回调，也不改变主相机。
+	EnsureRenderer();
+	m_SceneUsed = true;
+	auto Params = m_Params;
+	Params.m_Center = Center;
+	Params.m_Zoom = Zoom;
+	m_MapRenderer.Render(Params);
 }
 
 void CMapLayers::OnRender()
@@ -81,12 +105,15 @@ void CMapLayers::OnRender()
 	m_Params.m_DebugRenderClusterClips = g_Config.m_DbgRenderClusterClips;
 	m_Params.m_DebugRenderTileClips = g_Config.m_DbgRenderTileClips;
 
+	const bool SceneUsed = m_SceneUsed;
+	m_SceneUsed = false;
 	if((this == &GameClient()->m_MapLayersBackground || this == &GameClient()->m_MapLayersForeground) && GameClient()->m_pTeeWeave->HasMapRenderer())
 	{
-		if(!m_UsingExternalRenderer)
+		// 外部渲染器接管主画面时，只有子视角仍在使用才保留原版资源。
+		if(m_RendererLoaded && !SceneUsed)
 		{
 			m_MapRenderer.Clear();
-			m_UsingExternalRenderer = true;
+			m_RendererLoaded = false;
 		}
 		if(GameClient()->m_pTeeWeave->RenderMap(this == &GameClient()->m_MapLayersForeground, m_Params))
 		{
@@ -96,10 +123,6 @@ void CMapLayers::OnRender()
 		}
 	}
 	// 热重载、禁用或回调失败后，在首次需要时重建原版资源。
-	if(m_UsingExternalRenderer)
-	{
-		m_UsingExternalRenderer = false;
-		m_MapRenderer.Load(m_Type, m_pLayers, m_pImages, &m_EnvEvaluator, std::nullopt, true);
-	}
+	EnsureRenderer();
 	m_MapRenderer.Render(m_Params);
 }

@@ -1,6 +1,8 @@
 #ifndef TEEWEAVE_CORE_PLATFORM_H
 #define TEEWEAVE_CORE_PLATFORM_H
+#include "options.h"
 #include <teeweave/sdk.h>
+#include <span>
 #include <filesystem>
 #include <initializer_list>
 #include <memory>
@@ -15,6 +17,7 @@ class CPlatform
 {
 	struct SImpl;
 	std::unique_ptr<SImpl> m_pImpl;
+	bool ApplyOptions(std::string_view Id, std::string_view Key, int Value);
 public:
 	explicit CPlatform(std::filesystem::path Root = {});
 	~CPlatform();
@@ -33,6 +36,9 @@ public:
 	bool Listening(const char *pEvent, std::string_view Id = {}) const;
 	void EmitTo(std::string_view Id, const char *pEvent, std::initializer_list<TwValue> Args = {}, void *pInternal = nullptr);
 	bool Active(const char *pId) const;
+	std::span<const SOption> Options(std::string_view Id) const;
+	bool SetOption(std::string_view Id, std::string_view Key, int Value);
+	bool ResetOptions(std::string_view Id);
 	bool ExportApi();
 	void Reload();
 	const CCatalog &Catalog() const;

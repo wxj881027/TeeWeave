@@ -1,5 +1,6 @@
 #ifndef TEEWEAVE_CORE_REGISTRY_H
 #define TEEWEAVE_CORE_REGISTRY_H
+#include "options.h"
 #include <mods/catalog.h>
 #include <teeweave/sdk.h>
 
@@ -29,6 +30,8 @@ struct SInstance
 	bool m_Active = true;
 	bool m_Loading = true;
 	std::string m_Storage;
+	std::vector<SOption> m_vOptions;
+	std::string m_SavedOptions;
 	std::string m_LoadMessage;
 	std::chrono::steady_clock::time_point m_WriteStart{};
 	unsigned m_Writes = 0;
@@ -93,6 +96,7 @@ class CRegistry
 	int Subscribe(SInstance &Mod, const char *pName, TwFn Fn, void *pUser);
 	bool Allowed(const SInstance &Mod, const char *pPermission) const;
 	TwValue Invoke(SListener Listener, const TwCall &Call);
+	void RegisterOptions();
 	void Fail(SInstance &Owner, const std::string &Reason);
 public:
 	using FLog = std::function<void(std::string_view, const char *)>;

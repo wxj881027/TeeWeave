@@ -2,6 +2,7 @@
 
 TeeWeave 是基于 DDNet 的 Windows x64 客户端和 Mod 宿主。玩家安装一个客户端，用 Mod 组合功能。DDNet 游戏版本、TeeWeave 产品版本、SDK ABI 和内部构建标识分别记录。`include/teeweave/build.h` 由当前客户端构建产生。
 
+- [中文文档站](https://wxj881027.github.io/TeeWeave-Docs/) 从第一个脚本讲到 C++ DLL。附带离线文档的 SDK 可直接打开 `wiki/index.html`。
 - [Luau 快速开始与示例](examples/README.md) 适合直接交给 AI。
 - [包格式、授权和选择规则](mods/README.md) 说明如何安装、恢复原版和诊断依赖。
 - [C ABI](include/teeweave/sdk.h) 是二进制边界。[C++ 封装](include/teeweave/sdk.hpp) 只在作者的 DLL 内构造对象。
@@ -11,7 +12,7 @@ TeeWeave 是基于 DDNet 的 Windows x64 客户端和 Mod 宿主。玩家安装�
 
 ## 只用 SDK 编译 DLL
 
-安装带 x64 C++ 编译器的 Visual Studio Build Tools、Windows SDK、CMake 3.24+ 和 Ninja。解压 `TeeWeave-Windows-x64-SDK.zip` 或客户端便携包，在 `SDK/` 目录打开 CMD。仓库用户在 `teeweave/` 目录执行相同命令，把 `cmake-windows.cmd` 换成 `..\qmclient_scripts\cmake-windows.cmd`。
+安装带 x64 C++ 编译器的 Visual Studio Build Tools、Windows SDK、CMake 3.24+ 和 Ninja。解压同一版本的独立 SDK 压缩包（文件名以 `-SDK.zip` 结尾）或客户端便携包，在 `SDK/` 目录打开 CMD。仓库用户在 `teeweave/` 目录执行相同命令，把 `cmake-windows.cmd` 换成 `..\qmclient_scripts\cmake-windows.cmd`。
 
 ```bat
 cmake-windows.cmd -S native-example -B out-counter -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -37,6 +38,8 @@ cmake-windows.cmd --build out-map
 地图渲染器必须声明 `replaces=map` 并注册 `map.load`、`map.background`、`map.foreground`、`map.unload`。前三项成功时返回布尔值 `true`。加载不完整、绘制失败或主动交还时，宿主重新使用原版资源。地图卸载或切换提供者时，释放本轮地图资源。HUD 和计分板分别使用 `replaces=hud`、`replaces=scoreboard` 以及 `hud.replace`、`scoreboard.replace`。只需要叠加内容时订阅普通绘制事件。
 
 ## 作为 UI 组件提供者
+
+脚本或 DLL 可在加载期间调用 `options.slider` 和 `options.choice` 声明标准参数，取得已保存值或默认值，随后用 `options.get` 查询。选择项从 1 开始。订阅 `options.changed` 接收成功写入后的键名和值。每个插件最多 32 项。宿主负责排版、翻页、持久化和恢复默认值。`tw.options` 是宿主管理的私有存储键。参见 [参数面板教程](https://wxj881027.github.io/TeeWeave-Docs/options.html)。
 
 脚本或 DLL 可订阅 `settings.draw`，在自己的选项页调用通用绘制 API。`settings.draw` 传入面板尺寸、相对鼠标位置及按键状态。其他 Mod 可以注册组件服务，在被调用时使用同一绘制上下文。玩家打开哪个面板由宿主决定。标题和返回按钮始终由宿主持有，脚本没有授权确认接口。
 
