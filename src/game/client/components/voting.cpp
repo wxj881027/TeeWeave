@@ -143,6 +143,7 @@ void CVoting::AddvoteOption(const char *pDescription, const char *pCommand)
 
 void CVoting::Vote(int v)
 {
+	m_Submitted = true;
 	CNetMsg_Cl_Vote Msg = {v};
 	Client()->SendPackMsgActive(&Msg, MSGFLAG_VITAL);
 }
@@ -238,6 +239,7 @@ void CVoting::OnReset()
 	m_aReason[0] = '\0';
 	m_Yes = m_No = m_Pass = m_Total = 0;
 	m_Voted = 0;
+	m_Submitted = false;
 	m_ReceivingOptions = false;
 }
 

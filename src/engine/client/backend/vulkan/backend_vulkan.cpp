@@ -3191,6 +3191,7 @@ protected:
 			-((State.m_ScreenTL.x + State.m_ScreenBR.x) / (State.m_ScreenBR.x - State.m_ScreenTL.x)),
 			-((State.m_ScreenTL.y + State.m_ScreenBR.y) / (State.m_ScreenBR.y - State.m_ScreenTL.y)),
 		};
+		State.ApplyView(Matrix[0], Matrix[2], Matrix[6], Matrix[1], Matrix[3], Matrix[7], false);
 	}
 
 	[[nodiscard]] bool GetIsTextured(const CCommandBuffer::SState &State)

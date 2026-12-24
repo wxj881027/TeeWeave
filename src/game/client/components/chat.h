@@ -32,6 +32,7 @@ class CChat : public CComponent
 	};
 
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_Input;
+	char m_aaSuspendedDrafts[2][MAX_CHAT_LENGTH]{};
 	class CLine
 	{
 	public:
@@ -170,6 +171,7 @@ public:
 	void AddLine(int ClientId, int Team, const char *pLine);
 	void EnableMode(int Team);
 	void DisableMode();
+	void SuspendInput();
 	void RegisterCommand(const char *pName, const char *pParams, const char *pHelpText);
 	void UnregisterCommand(const char *pName);
 	void Echo(const char *pString);

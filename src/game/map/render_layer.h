@@ -58,6 +58,8 @@ public:
 	bool m_DebugRenderQuadClips;
 	bool m_DebugRenderClusterClips;
 	bool m_DebugRenderTileClips;
+	bool m_SkipDetail = false;
+	bool m_SkipQuads = false;
 };
 
 class CRenderLayer : public CRenderComponent

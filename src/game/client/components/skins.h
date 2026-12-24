@@ -241,6 +241,7 @@ public:
 
 	const CSkinContainer *FindContainerOrNullptr(const char *pName);
 	const CSkin *FindOrNullptr(const char *pName);
+	const CSkin *RequestLocalSkin(const char *pName);
 	const CSkin *Find(const char *pName);
 
 	void AddFavorite(const char *pName);

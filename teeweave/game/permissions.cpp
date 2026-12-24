@@ -22,6 +22,64 @@ const char *Explain(std::string_view Name, bool Chinese)
 		return Chinese ? "读取你收到的队伍聊天。" : "Read incoming team chat.";
 	if(Name == "chat.whisper")
 		return Chinese ? "读取私聊消息，可能包含隐私信息。" : "Read private messages, including sensitive text.";
+	if(Name == "game.control")
+		return Chinese ? "每次游戏输入可改方向、瞄准、跳跃和钩。不同插件对同一项的请求冲突时保留原输入。" : "Change movement, aim, jump and hook for each input. Conflicts keep your input.";
+	if(Name == "game.dummy")
+		return Chinese ? "主动切换当前控制的角色，或让分身按游戏原有节奏上锤。" : "Switch the controlled character or request dummy hammering during play.";
+	if(Name == "game.team")
+		return Chinese ? "接收邀请队号，代本体或分身加入、退出或锁定队伍。可能影响当前跑图。" : "Read invitations and join, leave or lock a team on either connection. Can affect the current run.";
+	if(Name == "game.vote")
+		return Chinese ? "读取投票标题和已知发起人，在未投票时代表你投赞成或反对票。" : "Read vote descriptions and known callers and cast an undecided vote as you.";
+	if(Name == "game.contacts")
+		return Chinese ? "读取本服玩家在你本地的好友、屏蔽、敌人标记和暂离状态。" : "See your friend, mute, foe and AFK flags for players on this server.";
+	if(Name == "chat.filter")
+		return Chinese ? "隐藏或用星号遮盖他人的公开聊天。后续公开聊天事件不会收到被隐藏的部分。" : "Hide or mask other players' public messages before display and regular chat events.";
+	if(Name == "chat.respond")
+		return Chinese ? "公开聊天提及你时读取作者、屏蔽和后台状态，可在后台私聊回复对方。" : "See who mentions you publicly, mute and focus state, and whisper a reply even in the background.";
+	if(Name == "chat.direct")
+		return Chinese ? "代你的本体或分身向本服玩家发送私聊。无权读取收到的私聊。" : "Whisper as your main or dummy. Does not allow reading private messages.";
+	if(Name == "camera.control")
+		return Chinese ? "每帧改变世界画面的镜头中心和缩放。镜头偏移可能影响瞄准判断，停用后恢复。" : "Pan and zoom the rendered world. May affect aiming. Resets when disabled.";
+	if(Name == "render.style")
+		return Chinese ? "临时改变角色、武器和钩的外观、大小、位置与可见性，仅对本地画面生效。" : "Temporarily change the local appearance and visibility of characters, weapons and hooks.";
+	if(Name == "game.practice")
+		return Chinese ? "可将游戏操作转到本地练习世界。服务器仍在运行，你的真实角色仍可能死亡。F1 输入 tw_practice_exit 退出。" : "Route controls to a private practice world. Online play continues and the real tee can still die. Use tw_practice_exit to exit.";
+	if(Name == "game.spectate")
+		return Chinese ? "在游戏中为本体或分身发送 /spec 退出当前观战或暂停。" : "Use /spec to return a spectating or paused character to play.";
+	if(Name == "game.rescue")
+		return Chinese ? "代本体或分身向当前服务器发送 /r，仅限服务器明确标为练习模式的角色。" : "Use /r on either connection in a server practice team.";
+	if(Name == "game.kill")
+		return Chinese ? "主动对当前角色发出自杀请求。可能丢失跑图进度。复制动作和本地练习期间不可用。" : "Request a kill of the active tee. Can lose race progress. Blocked during copy moves or local practice.";
+	if(Name == "game.emote")
+		return Chinese ? "代你在当前服务器发送表情。开启复制动作时分身也会发送。" : "Send emoticons, also on the other connection when copying moves.";
+	if(Name == "network.dummy")
+		return Chinese ? "主动向当前服务器连接分身，服务器会收到你的分身信息。不能指定其他地址。" : "Connect your dummy to the current server and share its player information. Cannot choose an address.";
+	if(Name == "game.fire")
+		return Chinese ? "主动让当前角色开火。不会取消玩家的手动开火，本地练习时不生效。" : "Press fire on the active tee. Cannot block manual fire. Inactive during local practice.";
+	if(Name == "game.partner")
+		return Chinese ? "代你控制另一连接的方向、跳跃、出钩、瞄准和开火。原版分身控制、复制动作和上锤优先。" : "Move, jump, hook, aim and fire with your other tee. Original dummy controls, copy moves and hammer take priority.";
+	if(Name == "profile.alias")
+		return Chinese ? "在当前 0.6 服务器上临时改本体或分身的公开名称，可能影响排名、好友识别和当前成绩。不会保存配置。" : "Temporarily change your public name on a 0.6 server. Can affect rankings, recognition and runs. Does not save settings.";
+	if(Name == "render.filter")
+		return Chinese ? "减少原版粒子、装饰图层或枪口特效，仅影响本机画面。" : "Suppress categories of stock particles, decorative layers or muzzle flashes on this client.";
+	if(Name == "sound.filter")
+		return Chinese ? "静音指定的游戏音效分组，不读取声音或麦克风。" : "Mute selected game sound categories without reading audio or accessing the microphone.";
+	if(Name == "assets.skin")
+		return Chinese ? "按名称请求客户端已登记的本地 0.6 皮肤，用于当前画面。不能访问自选路径、枚举文件或触发下载。" : "Request indexed local 0.6 skins by name. No arbitrary file paths, file enumeration or downloads.";
+	if(Name == "clock.local")
+		return Chinese ? "只读取本机当前小时数（0 至 23），用于按时段调色。" : "Read only the local hour of the day (0 to 23) for time-based effects.";
+	if(Name == "game.practice_move")
+		return Chinese ? "只在当前服务器已标记为练习的队伍内发送 /tpxy 移动受控角色。不会开启练习。" : "Send /tpxy only to move the current tee in an existing server practice team. Cannot start practice.";
+	if(Name == "practice.assist")
+		return Chinese ? "经本地练习插件同意后，可读取当前练习角色的位置和冻结状态，并移动冻结的练习角色。不能控制真实角色。" : "With owner consent, read the local practice position and move that frozen tee. No real server actions.";
+	if(Name == "files.chat")
+		return Chinese ? "把已显示的玩家聊天按天存为本地明文，按保留天数清理此插件同版本创建的旧记录。不能指定路径或读取日志。" : "Save displayed player chat as local plaintext and expire this build's own archives according to retention. No custom paths or log access.";
+	if(Name == "game.pointer")
+		return Chinese ? "调整游戏内鼠标移动灵敏度或限制准星范围，不改设置、菜单、手柄或系统鼠标。" : "Scale or clamp relative gameplay mouse movement. Does not change preferences, menus, controllers or the system pointer.";
+	if(Name == "chat.dismiss")
+		return Chinese ? "在游戏中收起聊天输入，按频道暂存草稿。不能读取草稿或发消息。" : "Dismiss in-game chat, keeping private drafts by channel. Cannot read drafts or send messages.";
+	if(Name == "game.guard")
+		return Chinese ? "收到你的 kill 指令并可阻止自杀。不会主动发出 kill。" : "Observe and cancel your kill command. Does not initiate a kill.";
 	if(Name == "game.weapon")
 		return Chinese ? "游戏中主动切换当前操作角色的武器。" : "Change the current player's weapon during gameplay.";
 	if(Name == "config.overlay")

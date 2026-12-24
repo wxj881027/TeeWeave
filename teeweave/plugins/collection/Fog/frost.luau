@@ -1,0 +1,139 @@
+-- id=fog.frost
+-- name=Fog 凝霜与融水
+-- version=1.0.0
+-- default=0
+
+-- 被冻结的角色边缘结出冰棱，解冻时融化为下落的水滴。
+local o = weave.options
+local cfg = {
+    scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),
+    shards = o.slider("shards", "冰棱数", 11, 4, 21),
+    drops = o.slider("drops", "融水数量", 10, 0, 24),
+    length = o.slider("length", "冰棱长度", 9, 3, 20),
+    alpha = o.slider("alpha", "不透明度 (%)", 80, 4, 100),
+    color = o.choice("color", "配色", 5, "薄荷|琥珀|薰衣草|蔷薇|冰蓝|雪白"),
+}
+weave.on("options.changed", function(key, value) cfg[key] = value end)
+
+local d = weave.draw
+local batch = {}
+local function flush()
+    if #batch > 0 then d.sprites(batch) table.clear(batch) end
+end
+local function quad(x, y, w, h, angle, rgba)
+    local n = #batch
+    if n == 6144 then flush() n = 0 end
+    batch[n + 1], batch[n + 2], batch[n + 3] = x, y, w
+    batch[n + 4], batch[n + 5], batch[n + 6] = h, angle, rgba
+end
+local colors = {0x76FBE000, 0xFFBC6700, 0xAC91FF00, 0xFF6D9600, 0xAADBFF00, 0xF8F8FF00}
+local function each(fn)
+    local clock = weave.world.clock()
+    if not clock[1] then return end
+    if cfg.scope == 1 then
+        local a = weave.world.actor(weave.game.local_id())
+        if a[1] then fn(a[1],a,1,clock) end
+        return
+    end
+    local a = weave.world.actors()
+    for i = 1,#a,18 do
+        local id = a[i]
+        local own = id == clock[4] or id == clock[5]
+        if cfg.scope == 2 and not own or cfg.scope == 4 and own then continue end
+        fn(id,a,i,clock)
+    end
+end
+local function frozen(a, i, tick)
+    local endTick = a[i + 15]
+    return endTick == -1 or endTick > tick or bit32.band(a[i + 16], 3) ~= 0
+end
+-- 到期时与末尾互换，不在逐帧循环中移动整条队列。
+local sparks={}
+local function spawn(x,y,vx,vy,life,size,color,gravity,angle,spin,style)
+    if #sparks>=384 then return end
+    sparks[#sparks+1]={x=x,y=y,vx=vx,vy=vy,life=life,t=0,size=size,color=color,g=gravity,
+        rot=angle or 0,spin=spin or 0,style=style or 1}
+end
+local function clearSparks() table.clear(sparks) end
+local function advance(dt)
+    dt=math.max(0,dt)
+    for i=#sparks,1,-1 do
+        local p=sparks[i]
+        p.t+=dt
+        if p.t>=p.life then
+            sparks[i]=sparks[#sparks]
+            sparks[#sparks]=nil
+        else
+            p.x+=p.vx*dt
+            p.y+=p.vy*dt+0.5*p.g*dt*dt
+            p.vy+=p.g*dt
+            p.rot+=p.spin*dt
+        end
+    end
+end
+local function drawSparks()
+    for _,p in ipairs(sparks) do
+        local u=p.t/p.life
+        local pulse=math.min(1,3*(1-u))
+        local radius=p.size*(1-u*0.63)
+        local alpha=math.floor(cfg.alpha*pulse*2.55)
+        if p.style==2 then
+            quad(p.x,p.y,radius*3.2,radius*0.52,p.rot,p.color+alpha)
+        elseif p.style==3 then
+            local angle=math.atan2(p.vy,p.vx)
+            quad(p.x,p.y,radius*5,radius*1.8,angle,p.color+math.floor(alpha*0.16))
+            quad(p.x,p.y,radius*3.4,radius*0.62,angle,p.color+alpha)
+        elseif p.style==4 then
+            local size=p.size*(0.4+1.7*u)
+            quad(p.x,p.y,size,size,p.rot,p.color+math.floor(alpha*0.24*(1-u)))
+        else
+            quad(p.x,p.y,radius,radius,p.rot,p.color+alpha)
+        end
+    end
+end
+local vertices={}
+local function paint()
+    if #vertices>0 then weave.draw.mesh(vertices) table.clear(vertices) end
+end
+local function surface(x1,y1,c1,x2,y2,c2,x3,y3,c3,x4,y4,c4)
+    local n=#vertices
+    if n==6144 then paint() n=0 end
+    vertices[n+1],vertices[n+2],vertices[n+3]=x1,y1,c1
+    vertices[n+4],vertices[n+5],vertices[n+6]=x2,y2,c2
+    vertices[n+7],vertices[n+8],vertices[n+9]=x3,y3,c3
+    vertices[n+10],vertices[n+11],vertices[n+12]=x4,y4,c4
+end
+
+local ice,time={},0
+local function draw(id,a,i,c)
+    local x,y=a[i+1],a[i+2]
+    if not frozen(a,i,c[1]) then
+        if ice[id] and time-ice[id]<0.3 then
+            for _=1,cfg.drops do
+                local t=math.random()*6.283
+                spawn(x+math.cos(t)*14,y+math.sin(t)*14,math.cos(t)*24,math.random()*65-42,
+                    0.3+math.random()*0.4,2.4,colors[cfg.color],310,0,0,3)
+            end
+        end
+        ice[id]=nil
+        return
+    end
+    ice[id]=time
+    local color=colors[cfg.color]+math.floor(cfg.alpha*2.55)
+    for j=1,cfg.shards do
+        local a0=6.283*j/cfg.shards+0.23*id
+        local dx,dy=math.cos(a0),math.sin(a0)
+        local tx,ty=x+dx*13,y+dy*13
+        local len=cfg.length*(0.75+0.35*math.sin(j*25.14+id+j*6.91+time*2))
+        local ax,ay=tx+dx*len,ty+dy*len
+        surface(tx-dy*3,ty+dx*3,color,ax,ay,0xFAFFFFCA,tx+dy*3,ty-dx*3,color,tx,ty,colors[cfg.color])
+    end
+end
+weave.on("session.reset",function() clearSparks() table.clear(ice) end)
+weave.on("frame",function(dt) time+=dt advance(dt) end)
+weave.on("world.after_players",function()
+    each(draw)
+    paint()
+    drawSparks()
+    flush()
+end)

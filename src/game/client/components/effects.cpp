@@ -15,6 +15,7 @@
 #include <game/client/components/particles.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
+#include <game/bridge.h>
 
 CEffects::CEffects()
 {
@@ -217,6 +218,9 @@ void CEffects::PlayerSpawn(vec2 Pos, float Alpha, float Volume)
 
 void CEffects::PlayerDeath(vec2 Pos, int ClientId, float Alpha)
 {
+	const auto &pBridge = GameClient()->m_pTeeWeave;
+	if(pBridge && (pBridge->Skip(tw::EFilter::DEATH) || pBridge->Skip(tw::EFilter::PARTICLES)))
+		return;
 	ColorRGBA BloodColor(1.0f, 1.0f, 1.0f);
 
 	if(ClientId >= 0)
@@ -327,6 +331,9 @@ void CEffects::Confetti(vec2 Pos, float Alpha)
 
 void CEffects::Explosion(vec2 Pos, float Alpha)
 {
+	const auto &pBridge = GameClient()->m_pTeeWeave;
+	if(pBridge && (pBridge->Skip(tw::EFilter::EXPLOSION) || pBridge->Skip(tw::EFilter::PARTICLES)))
+		return;
 	// add to flow
 	for(int y = -8; y <= 8; y++)
 		for(int x = -8; x <= 8; x++)

@@ -126,6 +126,7 @@ public:
 	CTuningParams *GetTuning(int i) { return &TuningList()[i]; }
 
 	bool EmulateBug(int Bug) const;
+	const CMapBugs *MapBugs() const { return m_pMapBugs; }
 
 	class CPredictedEvent
 	{

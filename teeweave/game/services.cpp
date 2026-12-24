@@ -202,12 +202,7 @@ void CBridge::RegisterGame()
 		if(!str_utf8_check(aMessage) || std::strlen(aMessage) != Arg.size || std::strpbrk(aMessage, "\r\n"))
 			return TwBool(false);
 		const char *pText = str_utf8_skip_whitespaces(aMessage);
-		const int64_t Now = time_get();
-		if(!*pText || *pText == '/' || (Self.m_LastMessage != 0 && Now - Self.m_LastMessage < time_freq()))
-			return TwBool(false);
-		Self.m_LastMessage = Now;
-		Self.m_Game.m_Chat.SendChat(0, pText);
-		return TwBool(true);
+		return TwBool(*pText && *pText != '/' && Self.SendAction(g_Config.m_ClDummy, pText));
 	}, this);
 
 	m_Platform.Register("config.get", "string->number", "", "Read a supported visual cl_* setting.", [](void *pUser, const TwCall *pCall) {

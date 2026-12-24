@@ -4,9 +4,14 @@
 #include <base/str.h>
 
 #include <engine/graphics.h>
+#include <engine/shared/config.h>
 #include <engine/textrender.h>
 
+#include <generated/client_data.h>
+#include <generated/client_data7.h>
+
 #include <game/client/gameclient.h>
+#include <game/client/render.h>
 
 #include <algorithm>
 #include <cstring>
@@ -172,6 +177,114 @@ void CBridge::RegisterDraw()
 		CCanvas Canvas(Self, pCall->caller);
 		const auto Bounds = Self.m_Game.TextRender()->TextBoundingBox(float(p[0].number), aText);
 		return Self.Values({Bounds.m_W, Bounds.m_H});
+	}, this);
+	m_Platform.Register("draw.icon", "number,number,number,number,number,number,number,number->bool", "", "Existing game sprites in a world pass: kind (0 weapon, 1 emoticon, 2 weapon cursor), sprite index, x/y, width, height (negative flips), rotation, RGBA. No texture handles or file access.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		const auto *p = pCall->args;
+		if(!Self.m_Drawing || Self.m_ScreenDraw || Self.m_Panel.m_pOwner || !Self.InWorld() ||
+			!Index(p[0].number, 3) || !Index(p[1].number, p[0].number == 1 ? NUM_EMOTICONS : NUM_WEAPONS) ||
+			!Fits(p[2].number) || !Fits(p[3].number) || p[4].number <= 0 || !Fits(p[4].number, 512.) ||
+			!Fits(p[5].number, 512.) || !Fits(p[6].number, 10000.) || !ValidColor(p[7].number))
+			return TwBool(false);
+		auto &Game = Self.m_Game;
+		const int Sprite = int(p[1].number);
+		const auto Texture = p[0].number == 0 ? Game.m_GameSkin.m_aSpriteWeapons[Sprite] :
+			p[0].number == 1 ? Game.m_EmoticonsSkin.m_aSpriteEmoticons[Sprite] : Game.m_GameSkin.m_aSpriteWeaponCursors[Sprite];
+		if(!Texture.IsValid())
+			return TwBool(false);
+		CCanvas Canvas(Self, pCall->caller);
+		auto *pGraphics = Game.Graphics();
+		pGraphics->TextureSet(Texture);
+		pGraphics->QuadsBegin();
+		pGraphics->QuadsSetRotation(float(p[6].number));
+		pGraphics->SetColor(Color(p[7].number));
+		pGraphics->QuadsSetSubset(0.f, p[5].number < 0 ? 1.f : 0.f, 1.f, p[5].number < 0 ? 0.f : 1.f);
+		IGraphics::CQuadItem Item{float(p[2].number), float(p[3].number), float(std::abs(p[4].number)), float(std::abs(p[5].number))};
+		pGraphics->QuadsDraw(&Item, 1);
+		pGraphics->QuadsEnd();
+		pGraphics->TextureClear();
+		return TwBool(true);
+	}, this);
+	m_Platform.Register("draw.skin_mesh", "number,number,number,numbers->bool", "", "World only. Player ID, layer (0 body, 1 feet, 2 body outline, 3 feet outline), opacity, up to 256 perimeter quads of x, y, u, v. Normalized UVs. Uses the loaded skin without exposing its texture.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		const auto *p = pCall->args;
+		const auto &Batch = p[3];
+		if(!Self.m_Drawing || Self.m_ScreenDraw || Self.m_Panel.m_pOwner || !Self.InWorld() ||
+			!Index(p[0].number, MAX_CLIENTS) || !Index(p[1].number, 4) || !(p[2].number >= 0 && p[2].number <= 1) ||
+			!Batch.size || Batch.size > 256 * 16 || Batch.size % 16 || !Batch.data)
+			return TwBool(false);
+		const auto &Client = Self.m_Game.m_aClients[int(p[0].number)];
+		if(!Client.m_Active || !Client.m_pSkinInfo)
+			return TwBool(false);
+		const auto *pVerts = static_cast<const double *>(Batch.data);
+		for(size_t i = 0; i < Batch.size; i += 4)
+			if(!Fits(pVerts[i]) || !Fits(pVerts[i + 1]) || !(pVerts[i + 2] >= 0 && pVerts[i + 2] <= 1) || !(pVerts[i + 3] >= 0 && pVerts[i + 3] <= 1))
+				return TwBool(false);
+
+		const auto &Info = Client.m_RenderInfo;
+		const auto &Sixup = Info.m_aSixup[g_Config.m_ClDummy];
+		const bool Feet = (int(p[1].number) & 1) != 0, Outline = p[1].number >= 2.;
+		const auto &Skin = Info.m_CustomColoredSkin ? Info.m_ColorableRenderSkin : Info.m_OriginalRenderSkin;
+		auto Texture = Feet ? (Outline ? Skin.m_FeetOutline : Skin.m_Feet) : (Outline ? Skin.m_BodyOutline : Skin.m_Body);
+		ColorRGBA Tint = Feet ? Info.m_ColorFeet : Info.m_ColorBody;
+		vec2 Origin(0.f, 0.f), Span(1.f, 1.f);
+		if(Sixup.PartTexture(protocol7::SKINPART_BODY).IsValid())
+		{
+			// 0.7 的描边与填充共用图集。只允许采样选定部件，边界与原版 SelectSprite7 一致。
+			const int Part = Feet ? protocol7::SKINPART_FEET : protocol7::SKINPART_BODY;
+			Texture = Sixup.PartTexture(Part);
+			Tint = Outline ? ColorRGBA(1.f, 1.f, 1.f, 1.f) : Sixup.m_aColors[Part];
+			const int Sprite = Feet ? (Outline ? client_data7::SPRITE_TEE_FOOT_OUTLINE : client_data7::SPRITE_TEE_FOOT) :
+				(Outline ? client_data7::SPRITE_TEE_BODY_OUTLINE : client_data7::SPRITE_TEE_BODY);
+			const auto &Region = client_data7::g_pData->m_aSprites[Sprite];
+			const float Cols = float(Region.m_pSet->m_Gridx), Rows = float(Region.m_pSet->m_Gridy);
+			Origin = vec2((Region.m_X + .5f / 32.f) / Cols, (Region.m_Y + .5f / 32.f) / Rows);
+			Span = vec2((Region.m_W - 1.f / 32.f) / Cols, (Region.m_H - 1.f / 32.f) / Rows);
+		}
+		if(!Texture.IsValid())
+			return TwBool(false);
+		CCanvas Canvas(Self, pCall->caller);
+		auto *pGraphics = Self.m_Game.Graphics();
+		pGraphics->TextureSet(Texture);
+		pGraphics->QuadsBegin();
+		pGraphics->SetColor(Tint.WithAlpha(Tint.a * float(p[2].number)));
+		for(size_t i = 0; i < Batch.size; i += 16)
+		{
+			const auto *q = pVerts + i;
+			const auto U = [&](int j) { return Origin.x + Span.x * float(q[4 * j + 2]); };
+			const auto V = [&](int j) { return Origin.y + Span.y * float(q[4 * j + 3]); };
+			pGraphics->QuadsSetSubsetFree(U(0), V(0), U(1), V(1), U(3), V(3), U(2), V(2));
+			const IGraphics::CFreeformItem Item{float(q[0]), float(q[1]), float(q[4]), float(q[5]), float(q[12]), float(q[13]), float(q[8]), float(q[9])};
+			pGraphics->QuadsDrawFreeform(&Item, 1);
+		}
+		pGraphics->QuadsEnd();
+		return TwBool(true);
+	}, this);
+	m_Platform.Register("draw.mesh", "numbers->nil", "", "Batch of up to 512 gradient quads. Each has four consecutive (x, y, 0xRRGGBBAA) vertices in perimeter order, split across the first and third. Repeat the last vertex for a triangle.", [](void *pUser, const TwCall *pCall) {
+		auto &Self = *static_cast<CBridge *>(pUser);
+		const auto &Batch = pCall->args[0];
+		if(!Self.m_Drawing || Batch.size > 512 * 12 || Batch.size % 12 || (Batch.size && !Batch.data))
+			return TwError("invalid draw.mesh batch or outside drawing event");
+		if(!Batch.size)
+			return TwNil();
+		const auto *p = static_cast<const double *>(Batch.data);
+		for(size_t i = 0; i < Batch.size; i += 3)
+			if(!Fits(p[i]) || !Fits(p[i + 1]) || !ValidColor(p[i + 2]))
+				return TwError("invalid draw.mesh vertex");
+		CCanvas Canvas(Self, pCall->caller);
+		auto *pGraphics = Self.m_Game.Graphics();
+		pGraphics->TextureClear();
+		pGraphics->QuadsBegin();
+		for(size_t i = 0; i < Batch.size; i += 12)
+		{
+			// Freeform 的顶点索引为 0、1、3、2。SetColor4 也交换最后两个内部槽位。
+			const auto *q = p + i;
+			const IGraphics::CFreeformItem Item{float(q[0]), float(q[1]), float(q[3]), float(q[4]), float(q[9]), float(q[10]), float(q[6]), float(q[7])};
+			pGraphics->SetColor4(Color(q[2]), Color(q[5]), Color(q[8]), Color(q[11]));
+			pGraphics->QuadsDrawFreeform(&Item, 1);
+		}
+		pGraphics->QuadsEnd();
+		return TwNil();
 	}, this);
 	m_Platform.Register("draw.sprites", "numbers->nil", "", "Up to 1024 colored quads: flat array of center x, y, width, height, radians, 0xRRGGBBAA.", [](void *pUser, const TwCall *pCall) {
 		auto &Self = *static_cast<CBridge *>(pUser);

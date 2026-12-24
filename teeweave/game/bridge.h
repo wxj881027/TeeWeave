@@ -2,11 +2,21 @@
 #define TEEWEAVE_GAME_BRIDGE_H
 
 #include "internal.h"
+#include "button.h"
+#include "filters.h"
+#include "mask.h"
+#include "paint.h"
+#include "request.h"
+#include "practice.h"
+#include "preview.h"
 
+#include <base/hash.h>
 #include <core/mod_page.h>
 #include <core/platform.h>
+#include <mods/chat_journal.h>
 #include <engine/graphics.h>
 #include <engine/input.h>
+#include <engine/shared/protocol.h>
 
 #include <array>
 #include <cmath>
@@ -15,6 +25,7 @@
 #include <string>
 
 class CComponent;
+class CTeeRenderInfo;
 
 namespace tw
 {
@@ -30,11 +41,49 @@ public:
 	void Reset();
 	void Chat(int ClientId, int Team, const char *pText);
 	void Input(const IInput::CEvent &Event);
+	vec2 MouseDelta(vec2 Delta) const;
+	void LimitPointer(vec2 &Pos) const;
+	void ControlPress(int Index);
+	int Controls(int *pData, int Size);
+	int PartnerInput(int *pData, int Size, bool Hammer);
+	void DummyDisconnected();
+	const char *ProfileName(int Conn, const char *pOriginal) const;
+	void FinishControls();
+	void StopPractice();
+	bool Hammer() const { return m_Hammer; }
+	bool BlockKill();
+	void Death(int Victim, int Killer, int Weapon);
+	void SetVoteCaller(int Id) { m_VoteCaller = Id; }
+	void Vote();
+	void Invite(const char *pLine);
+	void Mention(int Id);
+	bool Filter(int Id, const char *pText, std::string &Masked);
 
 	void MapLoaded();
 	bool HasMapRenderer() const { return m_MapRenderer; }
 	bool RenderMap(bool Foreground, const CRenderLayerParams &Params);
 	void RenderComponent(CComponent *pComponent);
+	vec2 ProjectCursor(vec2 Position, vec2 Center) const;
+	float PausedOpacity(int Id) const;
+	bool Skip(EFilter Kind) const { return (m_Suppressed & FilterBit(Kind)) != 0; }
+	bool SkipParticle(int Sprite) const;
+	bool Mute(int Channel, int Sound) const;
+
+	struct SLook
+	{
+		ColorRGBA m_Weapon{1.f, 1.f, 1.f, 1.f};
+		ColorRGBA m_Hook{1.f, 1.f, 1.f, 1.f};
+		vec2 m_Offset{0.f, 0.f};
+		float m_Rotation = 0.f;
+		vec2 m_Scale{1.f, 1.f};
+		int m_Emote = -1;
+		int m_Sprite = -1;
+		bool m_Emoticon = true;
+		bool m_Muzzle = true;
+		SPaint m_Paint;
+	};
+	COutlineMasks m_OutlineMasks;
+	SLook ApplyLook(int Id, CTeeRenderInfo &Info, float &Alpha);
 	bool ReplaceScoreboard();
 	const char *ManagerProvider() const { return m_ModPage.Provider(); }
 	bool ManagerPage(const CScreenRect &Area, const SPageFrame &Frame, CModPage::SAction &Action);
@@ -47,6 +96,8 @@ private:
 	SGameContext m_Context;
 	bool m_Running = false;
 	bool m_HasMap = false;
+	char m_aMapId[SHA256_MAXSTRSIZE]{};
+	char m_aLayerName[32]{};
 	bool m_MapRenderer = false;
 	bool m_RefreshMap = false;
 	bool m_Drawing = false;
@@ -72,7 +123,7 @@ private:
 	static bool ValidColor(double Value);
 	static ColorRGBA Color(double Value);
 	int64_t m_LastFrame = 0;
-	int64_t m_LastMessage = 0;
+	std::array<int64_t, 2> m_aLastMessage{};
 
 	struct SSetting
 	{
@@ -94,9 +145,127 @@ private:
 	std::array<double, 8192> m_aResult;
 	TwValue Values(std::initializer_list<double> Data);
 	void RegisterGame();
+	void RegisterWorld();
+	void RegisterControls();
+	void RegisterSocial();
+	void RegisterActions();
+	void RegisterProfile();
+	void RefreshProfiles();
+	struct SProfile
+	{
+		std::string m_Owner, m_Base, m_Name;
+		int64_t m_Next = 0;
+		bool m_Sent = false;
+	};
+	std::array<SProfile, 2> m_aProfile;
+	void ApplyActions();
+	void ClearPending();
+	CRequest<int> m_Kill, m_Emote;
+	CRequest<bool> m_ConnectDummy;
+	int64_t m_LastKill = 0, m_LastEmote = 0, m_LastConnect = 0;
+	void RegisterPractice();
+	CPractice m_Practice;
+	CPreview m_Preview;
+	int64_t m_LastPractice = 0;
+	bool SendAction(int Conn, const char *pMessage, bool InBackground = false);
+	bool Whisper(int Id, const TwValue &Message, bool Reply, int Conn = -1);
+	void SubmitActions();
+	void ClearActions();
+	int m_VoteCaller = -1;
+	int m_Mention = -1;
+	CRequest<int> m_Ballot;
+	struct SArchiveRequest
+	{
+		std::string m_Id;
+		bool m_Name;
+		int m_Days;
+	};
+	struct SChatDelivery
+	{
+		int m_Team;
+		std::vector<SArchiveRequest> m_vRequests;
+	};
+	CChatJournal m_Journal;
+	SChatDelivery *m_pDelivery = nullptr;
+	CRequest<bool> *m_pHideLine = nullptr;
+	CChatMask *m_pMask = nullptr;
+	std::array<CRequest<int>, 2> m_aJoin;
+	std::array<CRequest<int>, 2> m_aLock;
+	struct SControl
+	{
+		CRequest<int> m_Direction, m_Jump, m_Hook, m_Weapon;
+		CRequest<std::array<int, 2>> m_Aim;
+		CRequest<bool> m_Hammer, m_Fire;
+		CRequest<int> m_PartnerDirection, m_PartnerJump, m_PartnerHook;
+		CRequest<bool> m_PartnerFire;
+		CRequest<std::array<int, 2>> m_PartnerAim;
+	};
+	struct SPartner
+	{
+		int m_Direction = -2, m_Jump = -1, m_Hook = -1;
+		bool m_Fire = false;
+		std::array<int, 2> m_Aim{};
+		bool operator==(const SPartner &) const = default;
+	};
+	SPartner m_Partner;
+	std::array<CButtonOverlay, 2> m_aFire;
+	SControl *m_pControl = nullptr;
+	CRequest<std::array<double, 2>> m_Pointer, m_PointerBounds;
+	bool m_PreparingPointer = false;
+	int m_PointerConnection = -1;
+	CRequest<bool> *m_pKill = nullptr;
+	CRequest<bool> *m_pDismiss = nullptr;
+	bool m_Hammer = false;
+	bool m_HadFocus = false;
+	std::array<double, 6> m_Presses{-1., -1., -1., -1., -1., 0.};
+	std::array<std::array<int, 6>, 2> m_Changes{};
+	CRequest<bool> m_Swap;
+	void Focus();
 	void RegisterMap();
+	void RegisterGeometry();
 	void RegisterDraw();
 	void RegisterScene();
+	void RegisterFilters();
+	void PrepareFilters();
+	bool AddFilter(const TwCall *pCall, bool Sound);
+	CFilterRequests m_Filters;
+	int m_FilterPhase = 0;
+	uint32_t m_Suppressed = 0;
+
+	void RegisterView();
+	void BeginWorld();
+	bool LocalSkinName(const TwValue &Value, std::array<char, MAX_SKIN_LENGTH> &Name) const;
+	void PrepareLooks();
+	struct SFrameCamera
+	{
+		CRequest<std::array<double, 2>> m_Offset;
+		CRequest<std::array<double, 2>> m_Target;
+		CRequest<double> m_Zoom;
+		CRequest<double> m_Roll;
+	};
+	SFrameCamera *m_pCamera = nullptr;
+	vec2 m_WorldCenter{0.f, 0.f};
+	vec2 m_OriginalCenter{0.f, 0.f};
+	float m_WorldZoom = 1.f;
+	vec4 m_WorldBasis{1.f, 0.f, 0.f, 1.f};
+	bool m_ApplyCamera = false;
+	double m_FrameTime = 0.;
+	enum EProperty
+	{
+		BODY, FEET, SIZE, OPACITY, HOOK, WEAPON, ROTATION, OFFSET_X, OFFSET_Y, SKIN, EMOTE, VISIBLE_WEAPON, SPRITE,
+		SCALE_X, SCALE_Y, FLAKES, SPARKLE, EMOTICON, MUZZLE, EYES, PAUSED_OPACITY, FLIP_BODY, PROPERTY_COUNT
+	};
+	struct SAppearance
+	{
+		std::array<CRequest<double>, PROPERTY_COUNT> m_aValues;
+		CRequest<std::array<char, MAX_SKIN_LENGTH>> m_LocalSkin;
+		CRequest<std::array<double, 3>> m_Gradient;
+		CRequest<std::array<double, 4>> m_Contour;
+		bool m_Used = false;
+	};
+	std::array<SAppearance, MAX_CLIENTS> m_aLooks;
+	bool m_ChangingLook = false;
+	bool m_ApplyingLook = false;
 	void RegisterTextures();
 	void RegisterBatches();
 	static bool ValidSprites(const TwValue &Batch);
