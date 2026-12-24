@@ -179,6 +179,7 @@ struct CPlatform::SImpl
 		try { Reason = Load(Instance, Mod); }
 		catch(...) { Reason = "exception in entry point"; }
 		Instance.m_Loading = false;
+		std::string{}.swap(Instance.m_SavedOptions);
 		if(Reason.empty())
 			for(const auto &Id : Mod.m_vRequires)
 				if(!Active(Id))
@@ -358,6 +359,66 @@ std::string_view CPlatform::Error(std::string_view Id) const
 	const auto It = m_pImpl->m_Errors.find(Id);
 	return It != m_pImpl->m_Errors.end() ? std::string_view(It->second) : std::string_view{};
 }
+std::span<const SOption> CPlatform::Options(std::string_view Id) const
+{
+	const auto It = m_pImpl->m_Index.find(Id);
+	if(It == m_pImpl->m_Index.end() || !It->second->m_Active)
+		return {};
+	return It->second->m_vOptions;
+}
+
+bool CPlatform::SetOption(std::string_view Id, std::string_view Key, int Value)
+{
+	return !Key.empty() && ApplyOptions(Id, Key, Value);
+}
+
+bool CPlatform::ResetOptions(std::string_view Id)
+{
+	return ApplyOptions(Id, {}, 0);
+}
+
+bool CPlatform::ApplyOptions(std::string_view Id, std::string_view Key, int Value)
+{
+	auto &P = *m_pImpl;
+	if(!P.m_Host.Idle() || Options(Id).empty())
+		return false;
+	auto &Owner = *P.m_Index.find(Id)->second;
+	std::string Saved;
+	std::vector<std::pair<SOption *, int>> vChanges;
+	bool Found = Key.empty();
+	for(auto &Option : Owner.m_vOptions)
+	{
+		int Next = Option.m_Value;
+		if(Key.empty())
+			Next = Option.m_Default;
+		else if(Option.m_Key == Key)
+		{
+			if(Value < Option.m_Min || Value > Option.m_Max)
+				return false;
+			Found = true;
+			Next = Value;
+		}
+		if(Option.m_Value != Next)
+			vChanges.emplace_back(&Option, Next);
+		Saved += Option.m_Key + "=" + std::to_string(Next) + "\n";
+	}
+	if(!Found || vChanges.empty())
+		return Found;
+
+	// 只允许由宿主菜单提交。一组默认值一次落盘，全部生效后再通知所属实例。
+	if(!P.m_Catalog.Write(Id, "tw.options", Saved))
+		return false;
+	for(const auto &[pOption, Next] : vChanges)
+		pOption->m_Value = Next;
+	for(const auto &[pOption, Next] : vChanges)
+	{
+		if(!Owner.m_Active)
+			break;
+		EmitTo(Id, "options.changed", {TwString(pOption->m_Key.c_str()), TwNumber(Next)});
+	}
+	return Owner.m_Active;
+}
+
 bool CPlatform::Select(std::string_view Slot, std::string_view Id)
 {
 	if(!m_pImpl->m_Catalog.Select(Slot, Id))

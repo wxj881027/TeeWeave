@@ -42,10 +42,33 @@ local function bubble(x, bottom, size, text, alpha)
     draw.text(x - bounds[1] / 2, bottom - h + 6, size, text, 0xFFFFFF00 + math.floor(255 * alpha))
 end
 
+-- 只有固定字号和有限文案的按钮使用缓存。聊天内容不进入此表。
+local durationLabels = {"2 秒", "4 秒", "8 秒", "12 秒"}
+local sizeLabels = {"11", "14", "17", "20"}
+local colorLabels = {"深海", "松绿", "紫罗兰", "陶红"}
+local labelWidths = {}
+local panelW, panelH = 0, 0
+local function center(x, y, text, ink)
+    local width = labelWidths[text]
+    if not width then
+        width = draw.measure(15, text)[1]
+        labelWidths[text] = width
+    end
+    draw.text(x - width / 2, y, 15, text, ink)
+end
+
+local function restore(key, current, default)
+    if current == default then return current end
+    if weave.storage.write(key, tostring(default)) then return default end
+    saved = false
+    return current
+end
+
 -- 面板中的控件、即时预览和保存逻辑都在脚本里。只有实际选择改变时才写入。
 weave.on("settings.draw", function(w, h, mx, my, clicked)
-    local function center(x, y, size, text, ink)
-        draw.text(x - draw.measure(size, text)[1] / 2, y, size, text, ink)
+    if w ~= panelW or h ~= panelH then
+        panelW, panelH = w, h
+        table.clear(labelWidths)
     end
     local function choices(y, key, label, items, names, current)
         local start = math.min(160, w * 0.29)
@@ -55,13 +78,13 @@ weave.on("settings.draw", function(w, h, mx, my, clicked)
             local x = start + (i - 1) * width
             local hover = mx >= x and mx < x + width - 6 and my >= y and my < y + 34
             if hover and clicked and current ~= value then
-                current = value
                 saved = weave.storage.write(key, tostring(value))
+                if saved then current = value end
             end
             local selected = current == value
             local fill = if selected then 0x6DE6D7FF elseif hover then 0x386076FF else 0x203E53FF
             draw.rect(x, y, width - 6, 34, fill, 6)
-            center(x + (width - 6) / 2, y + 8, 15, names[i], if selected then 0x082537FF else 0xECF5FBFF)
+            center(x + (width - 6) / 2, y + 8, names[i], if selected then 0x082537FF else 0xECF5FBFF)
         end
         return current
     end
@@ -69,12 +92,22 @@ weave.on("settings.draw", function(w, h, mx, my, clicked)
     draw.rect(12, 10, w - 24, 125, 0x1B3348FF, 8)
     draw.text(27, 23, 14, "公开聊天气泡", 0x8EEFE1FF)
     draw.rect(w / 2 - 27, 87, 54, 4, 0x71D6CAFF, 2)
-    center(w / 2, 97, 15, "TeeWeave", 0xCFE4F6FF)
-    duration = choices(162, "duration", "显示时长", durations, {"2 秒", "4 秒", "8 秒", "12 秒"}, duration)
-    fontSize = choices(211, "font", "字号", sizes, {"11", "14", "17", "20"}, fontSize)
-    color = choices(260, "color", "气泡底色", colors, {"深海", "松绿", "紫罗兰", "陶红"}, color)
+    center(w / 2, 97, "TeeWeave", 0xCFE4F6FF)
+    duration = choices(162, "duration", "显示时长", durations, durationLabels, duration)
+    fontSize = choices(211, "font", "字号", sizes, sizeLabels, fontSize)
+    color = choices(260, "color", "气泡底色", colors, colorLabels, color)
     bubble(w / 2, 77, fontSize * 1.4, "下一关见！", 1)
-    draw.text(18, 317, 14, if saved then "更改即时生效，自动保存到本 Mod 的私有存储。" else "当前更改已生效，写入失败。",
+    local resetX = w - 144
+    local hover = mx >= resetX and mx < w - 24 and my >= 310 and my < 344
+    if hover and clicked then
+        saved = true
+        duration = restore("duration", duration, 8)
+        fontSize = restore("font", fontSize, 14)
+        color = restore("color", color, colors[1])
+    end
+    draw.rect(resetX, 310, 120, 34, if hover then 0x386076FF else 0x203E53FF, 6)
+    center(resetX + 60, 318, "恢复默认值", 0xECF5FBFF)
+    draw.text(18, 317, 14, if saved then "即时生效，自动保存。" else "写入失败，请重试。",
         if saved then 0xA2BCCCFF else 0xFF9B8AFF)
 end)
 

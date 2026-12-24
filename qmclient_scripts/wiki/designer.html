@@ -1,0 +1,23 @@
+<section id="designer" class="studio" aria-label="速度表配置器">
+  <div class="studio-top"><strong>速度表预览</strong><span>示例速度 · 12.5 u/tick</span></div>
+  <div class="preview"><img src="media/background.png" alt="速度表位置预览的地图背景" width="1920" height="1080"><output id="badge">速度 12.5 u/tick</output></div>
+  <div class="sliders">
+    <label>字号 <output for="font">12</output><input type="range" id="font" min="6" max="24" value="12"></label>
+    <label>背景不透明度 (%) <output for="opacity">90</output><input type="range" id="opacity" min="0" max="100" value="90"></label>
+    <label>距左侧 <output for="left">12</output><input type="range" id="left" min="0" max="500" value="12"></label>
+    <label>距顶部 <output for="top">82</output><input type="range" id="top" min="0" max="270" value="82"></label>
+  </div>
+  <div class="tones" role="group" aria-label="文字颜色">
+    <button data-theme-index="1" aria-pressed="true"><i></i>薄荷</button>
+    <button data-theme-index="2" aria-pressed="false"><i></i>琥珀</button>
+    <button data-theme-index="3" aria-pressed="false"><i></i>白色</button>
+  </div>
+  <div class="studio-actions">
+    <button type="button" id="save-mod" class="button primary">下载 my_speed.luau ↓</button>
+    <button type="button" id="copy-mod" class="button secondary">复制完整代码</button>
+    <button type="button" id="reset-mod" class="reset">恢复默认值</button>
+  </div>
+  <div class="studio-help">把下载的文件移到 <code>TeeWeave/mods/</code>，覆盖旧版速度表。回到游戏按 F1，执行 <code>tw_scan</code>。进图后用 <code>tw_options learn.speed</code> 继续调整。<a href="first-mod.html">看完整教程 →</a></div>
+  <details><summary>查看当前脚本</summary><pre><code id="current-code">{{script}}</code></pre></details>
+  <noscript>交互预览需要 JavaScript。打开第一课可以直接下载默认脚本。</noscript>
+</section>

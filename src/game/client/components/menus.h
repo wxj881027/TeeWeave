@@ -585,6 +585,10 @@ protected:
 	// found in menus_settings_general.cpp
 	void RenderSettingsGeneral(CUIRect MainView);
 	void RenderSettingsTeeWeave(CUIRect MainView);
+	void RenderTeeWeaveOptions(CUIRect MainView);
+	int m_TwOptionPage = 0;
+	bool m_TwCustomOptions = false;
+	int64_t m_TwOptionErrorUntil = 0;
 	void RenderTeeWeavePermission(CUIRect Row, size_t ModIndex);
 	void ConfirmTeeWeavePermission();
 	char m_aTwOptions[65]{};

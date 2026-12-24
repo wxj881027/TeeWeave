@@ -59,6 +59,7 @@ CBridge::CBridge(CGameClient &Game) :
 	RegisterGame();
 	RegisterMap();
 	RegisterDraw();
+	RegisterScene();
 	RegisterTextures();
 	RegisterBatches();
 }
@@ -150,6 +151,7 @@ void CBridge::Frame()
 		return;
 	// 只在两轮事件分发之间切换插件，回调栈内不能卸载自身或依赖。
 	m_Uploads = 0;
+	m_SceneCount = 0;
 	m_Platform.Pump();
 	if(m_RefreshMap)
 		Ready();
@@ -178,6 +180,7 @@ bool CBridge::Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::
 		~SDrawScope()
 		{
 			m_Bridge.m_Drawing = false;
+			m_Bridge.m_ScreenDraw = false;
 			m_Bridge.m_View.m_pOwner = nullptr;
 			m_pText->TextColor(m_Color);
 			m_pText->TextOutlineColor(m_Outline);
@@ -198,6 +201,7 @@ bool CBridge::Draw(const char *pEvent, const char *pSlot, bool WorldSpace, std::
 	pText->SetRenderFlags(0);
 	pText->TextOutlineColor(pText->DefaultTextOutlineColor());
 	m_Drawing = true;
+	m_ScreenDraw = !WorldSpace && !m_Panel.m_pOwner;
 	if(m_Panel.m_pOwner)
 	{
 		m_Platform.EmitTo(m_Panel.m_pOwner, pEvent, Args, &m_Context);

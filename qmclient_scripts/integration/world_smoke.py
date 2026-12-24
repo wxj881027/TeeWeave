@@ -16,6 +16,19 @@ from client_smoke import ROOT, install_backend, prepare, run_client
 from settings_smoke import capture, open_console, wait_for
 
 
+def install_advanced(build, work, env):
+    mods = work / "TeeWeave/mods"
+    advanced = mods / "advanced"
+    advanced.mkdir()
+    build_id = (build / "teeweave/generated/build-id.txt").read_text().strip()
+    dll = build / "teeweave/TwAdvancedFixture.dll"
+    shutil.copy2(dll, advanced)
+    (advanced / "manifest.ini").write_text(
+        f"id=test.advanced\nlibrary={dll.name}\nbuild={build_id}\ndefault=0\n", encoding="ascii")
+    subprocess.run([work / "twctl.exe", "trust", "test.advanced", hashlib.sha256(dll.read_bytes()).hexdigest()],
+                   cwd=work, env=env, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 def play(work, command, env):
     pipe = "TeeWeavePlay" + uuid.uuid4().hex
 
@@ -135,15 +148,7 @@ def run(build, root, driver, renderer, examples, interactive):
         if interactive:
             env["TW_TEST_WINDOW_FOCUSED"] = "1"
             install_backend(build, work, env, (build / "teeweave/generated/build-id.txt").read_text().strip(), "backend")
-            advanced = mods / "advanced"
-            advanced.mkdir()
-            build_id = (build / "teeweave/generated/build-id.txt").read_text().strip()
-            dll = build / "teeweave/TwAdvancedFixture.dll"
-            shutil.copy2(dll, advanced)
-            (advanced / "manifest.ini").write_text(
-                f"id=test.advanced\nlibrary={dll.name}\nbuild={build_id}\ndefault=0\n", encoding="ascii")
-            subprocess.run([work / "twctl.exe", "trust", "test.advanced", hashlib.sha256(dll.read_bytes()).hexdigest()],
-                           cwd=work, env=env, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+            install_advanced(build, work, env)
             for filename in ["world_actions.luau", "world_replace.luau"]:
                 shutil.copy2(Path(__file__).with_name(filename), mods)
             for permission in ["game.weapon", "chat.send", "game.input", "config.overlay"]:

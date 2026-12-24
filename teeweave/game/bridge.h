@@ -46,6 +46,8 @@ private:
 	bool m_MapRenderer = false;
 	bool m_RefreshMap = false;
 	bool m_Drawing = false;
+	bool m_ScreenDraw = false;
+	int m_SceneCount = 0;
 	struct SViewport
 	{
 		const char *m_pOwner = nullptr;
@@ -90,6 +92,7 @@ private:
 	void RegisterGame();
 	void RegisterMap();
 	void RegisterDraw();
+	void RegisterScene();
 	void RegisterTextures();
 	void RegisterBatches();
 	static bool ValidSprites(const TwValue &Batch);

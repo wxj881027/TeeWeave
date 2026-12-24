@@ -304,6 +304,33 @@ public:
 	virtual void ResizeToScreen() = 0;
 	virtual void GotResized(int w, int h, int RefreshRate) = 0;
 	virtual void UpdateViewport(int X, int Y, int W, int H, bool ByResize) = 0;
+	// 局部视口沿用当前帧的命令队列。投影、图层裁剪和像素对齐都使用局部像素尺寸。
+	class CScopedViewport
+	{
+		IGraphics &m_Graphics;
+		CScreenRect m_Screen;
+		int m_Width, m_Height;
+
+	public:
+		CScopedViewport(IGraphics &Graphics, int X, int Y, int W, int H) :
+			m_Graphics(Graphics), m_Screen(Graphics.GetScreen()), m_Width(Graphics.ScreenWidth()), m_Height(Graphics.ScreenHeight())
+		{
+			Graphics.ClipDisable();
+			Graphics.UpdateViewport(Graphics.ViewportX() + X, Y, W, H, false);
+			Graphics.m_ScreenWidth = W;
+			Graphics.m_ScreenHeight = H;
+		}
+		CScopedViewport(const CScopedViewport &) = delete;
+		CScopedViewport &operator=(const CScopedViewport &) = delete;
+		~CScopedViewport()
+		{
+			m_Graphics.ClipDisable();
+			m_Graphics.m_ScreenWidth = m_Width;
+			m_Graphics.m_ScreenHeight = m_Height;
+			m_Graphics.UpdateViewport(m_Graphics.ViewportX(), 0, m_Width, m_Height, false);
+			m_Graphics.MapScreen(m_Screen);
+		}
+	};
 	virtual bool IsScreenKeyboardShown() = 0;
 
 	/**

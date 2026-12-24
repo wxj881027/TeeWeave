@@ -58,9 +58,12 @@ def zip_folder(folder, dest):
     print(dest, sha256(dest.read_bytes()).hexdigest(), flush=True)
 
 
-def package(build, api, out, archive, sdk_archive):
+def package(build, api, out, archive, sdk_archive, wiki=False):
     if ROOT not in build.parents or ROOT not in api.parents or build in out.parents:
         raise ValueError("构建与 API 必须来自工作区，输出目录不能位于构建目录内")
+    if wiki:
+        # 在生成包目录前检查可选依赖。站点由同一组受控的教程和样例生成。
+        from wiki.build import build_site
     zipped = out.with_name(out.name + ".zip")
     sdk_zipped = out.with_name(out.name + "-SDK.zip")
     if out.exists() or (archive and zipped.exists()) or (sdk_archive and sdk_zipped.exists()):
@@ -115,6 +118,8 @@ def package(build, api, out, archive, sdk_archive):
         for src in [*(TW / folder).glob("*.cpp"), TW / folder / "CMakeLists.txt", TW / folder / "manifest.ini"]:
             copy(src, sdk / folder / src.name)
         copy(build / "teeweave" / folder / dll, sdk / folder / dll)
+    if wiki:
+        build_site(sdk / "wiki")
     mods = out / "TeeWeave/mods"
     mods.mkdir(parents=True)
     for src in sorted((TW / "examples").glob("*.luau")):
@@ -141,5 +146,6 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--zip", action="store_true")
     parser.add_argument("--sdk-zip", action="store_true", help="另行生成只含 SDK 的压缩包")
+    parser.add_argument("--wiki", action="store_true", help="在 SDK 中附带可离线阅读的中文文档和教学示例")
     options = parser.parse_args()
-    package(options.build.resolve(), options.api.resolve(), options.output.resolve(), options.zip, options.sdk_zip)
+    package(options.build.resolve(), options.api.resolve(), options.output.resolve(), options.zip, options.sdk_zip, options.wiki)

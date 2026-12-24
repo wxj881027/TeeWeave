@@ -54,7 +54,13 @@ def install_touch(work, env):
 
 def verify_touch(work, send, log):
     def step(name, screenshot=None):
-        wait_for(lambda: "TW_TOUCH_" + name in log(), "missing touch step " + name)
+        def reached():
+            lines = log().splitlines()
+            for line in lines:
+                if "[example.bubbles]" in line and ("disabled:" in line or "budget exceeded" in line):
+                    raise RuntimeError(line)
+            return any("TW_TOUCH_" + name in line for line in lines)
+        wait_for(reached, "missing touch step " + name)
         if screenshot:
             capture(work, send, log, screenshot)
 
@@ -88,7 +94,28 @@ def verify_touch(work, send, log):
         raise RuntimeError("could not disable bubbles after returning")
 
 
-def settings(build, driver, english=False, touch=False):
+def verify_parameters(work, send, log):
+    def check(label, key, expected):
+        wait_for(lambda: "TW_TOUCH_" + label in log(), "missing parameter action " + label)
+        capture(work, send, log, label.lower())
+        paths = list((work / "TeeWeave/storage").glob("mod-mini.view-*.dat"))
+        if len(paths) != 1:
+            raise RuntimeError(f"{label} did not save settings")
+        stored = dict(line.split("=", 1) for line in paths[0].read_text().splitlines())
+        values = dict(row.split("=") for row in bytes.fromhex(stored["tw.options"]).decode().splitlines())
+        if not expected(int(values[key])):
+            raise RuntimeError(f"{label} failed, got {values}")
+        return values
+
+    check("LARGER", "size", lambda x: x == 101)
+    check("DOCK", "corner", lambda x: x == 2)
+    check("MARGIN", "gap_x", lambda x: 150 <= x <= 265)
+    final = check("RESET", "gap_x", lambda x: x == 16)
+    if final["size"] != "100" or final["corner"] != "1" or "callback failed" in log():
+        raise RuntimeError("parameter reset did not restore all changed values")
+
+
+def settings(build, driver, english=False, touch=False, parameters=False):
     root = Path(tempfile.mkdtemp(dir=ROOT / "tmp", prefix="settings-"))
     work = root / driver
     print("Settings:", work, flush=True)
@@ -99,7 +126,8 @@ def settings(build, driver, english=False, touch=False):
         mods = work / "TeeWeave/mods"
         mods.mkdir(parents=True)
         for src in (ROOT / "teeweave/examples").glob("*.luau"):
-            (mods / src.name).write_bytes(b"-- default=0\n" + src.read_bytes())
+            enabled = int(parameters and src.name == "mini_view.luau")
+            (mods / src.name).write_bytes(f"-- default={enabled}\n".encode() + src.read_bytes())
         (mods / "camera.luau").write_text(
             "-- id=demo.camera\n-- name=Camera controls\n-- permissions=game.input,game.weapon\n-- default=0\n",
             encoding="utf-8")
@@ -111,6 +139,9 @@ def settings(build, driver, english=False, touch=False):
                 camera.write('assert(not weave.allowed("game.weapon"))\n')
                 camera.write('print(if weave.allowed("game.input") then "TW_INPUT_ALLOWED" else "TW_INPUT_DENIED")\n')
             install_touch(work, env)
+        if parameters:
+            install_touch(work, env)
+            env["TW_TEST_GESTURES"] = "2"
         logfile = work / "save/client.log"
 
         def log():
@@ -125,7 +156,7 @@ def settings(build, driver, english=False, touch=False):
             "br_indicate_finished 0", "player_name TeeWeaveSmoke", f"gfx_backend {driver}",
             f"gfx_gl_major {version}", f"gfx_gl_minor {version}", f"cl_input_fifo {pipe}",
             *([] if english else ["cl_languagefile languages/simplified_chinese.txt"]),
-            "tw_settings", "tw_api", "benchmark_quit 12 frames.log",
+            "tw_options mini.view" if parameters else "tw_settings", "tw_api", "benchmark_quit 12 frames.log",
         ], env)
         with open_console(pipe) as console:
             def send(command):
@@ -136,6 +167,14 @@ def settings(build, driver, english=False, touch=False):
             types = (work / "TeeWeave/weave.d.luau").read_text(encoding="utf-8")
             if "game.map_ready" not in api or "storage.write" not in types or "freeze.stats.current" in types:
                 raise RuntimeError("unexpected builtin registry")
+            if parameters:
+                try:
+                    verify_parameters(work, send, log)
+                finally:
+                    send("quit")
+                    process.result(timeout=15)
+                print("PASS options", driver, "button, choice, slider drag, saved values and reset")
+                return
             if touch:
                 verify_touch(work, send, log)
                 send("quit")
@@ -194,7 +233,9 @@ if __name__ == "__main__":
     parser.add_argument("--build", type=Path, default=ROOT / "build")
     parser.add_argument("--driver", choices=["OpenGL", "Vulkan"], default="OpenGL")
     parser.add_argument("--english", action="store_true")
-    parser.add_argument("--touch", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--touch", action="store_true")
+    mode.add_argument("--parameters", action="store_true")
     args = parser.parse_args()
     (ROOT / "tmp").mkdir(exist_ok=True)
-    settings(args.build.resolve(), args.driver, args.english, args.touch)
+    settings(args.build.resolve(), args.driver, args.english, args.touch, args.parameters)

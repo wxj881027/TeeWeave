@@ -114,6 +114,7 @@ bool SInstance::CanSee(const SInstance *pOther) const
 CRegistry::CRegistry(CCatalog &Catalog, FLog Log) :
 	m_Catalog(Catalog), m_Log(std::move(Log))
 {
+	RegisterOptions();
 	Add("storage.read", "string->string", "", "Read a private key. Missing keys return nil.", {nullptr,
 		[](void *pUser, const TwCall *pCall) {
 			auto &Host = *static_cast<CRegistry *>(pUser);

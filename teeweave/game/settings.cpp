@@ -15,7 +15,13 @@
 
 void CMenus::OpenTeeWeave(const char *pOptions)
 {
+	// 通过控制台直接切换时，不能将上一页尚未松开的滑块提交给另一个 Mod。
+	if(m_aTwOptions[0])
+		Ui()->SetActiveItem(nullptr);
 	str_copy(m_aTwOptions, pOptions && str_length(pOptions) < int(sizeof(m_aTwOptions)) ? pOptions : "");
+	m_TwOptionPage = 0;
+	m_TwCustomOptions = false;
+	m_TwOptionErrorUntil = 0;
 	g_Config.m_UiSettingsPage = SETTINGS_TEEWEAVE;
 	if(Client()->State() == IClient::STATE_OFFLINE)
 	{
@@ -68,15 +74,40 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 	static int64_t s_FeedbackUntil = 0;
 	static bool s_Exported = false;
 	char aText[512];
-	if(m_aTwOptions[0] && Platform.Listening("settings.draw", m_aTwOptions))
+	const auto HasOptions = [&](const char *pId) {
+		return *pId && (!Platform.Options(pId).empty() || Platform.Listening("settings.draw", pId));
+	};
+	if(HasOptions(m_aTwOptions))
 	{
 		// 页面标题、来源与返回按钮由宿主绘制。脚本只接收内容区内的指针状态。
 		static CButtonContainer s_Back;
 		CUIRect Row, Back;
 		MainView.HSplitTop(27.0f, &Row, &MainView);
 		Row.VSplitRight(118.f, &Row, &Back);
-		str_format(aText, sizeof(aText), Text("Mod options     %s", "Mod 选项     %s"), m_aTwOptions);
-		Label(Row, aText, 17.f);
+		const bool Automatic = !Platform.Options(m_aTwOptions).empty();
+		const bool Custom = Platform.Listening("settings.draw", m_aTwOptions);
+		if(Automatic && Custom)
+		{
+			static CButtonContainer s_Switch;
+			CUIRect Switch;
+			Row.VSplitRight(6.f, &Row, nullptr);
+			Row.VSplitRight(112.f, &Row, &Switch);
+			if(DoButton_Menu(&s_Switch, m_TwCustomOptions ? Text("Parameters", "参数") : Text("Custom", "自定义"), 0, &Switch))
+				m_TwCustomOptions = !m_TwCustomOptions;
+		}
+		const auto *pOwner = Catalog.Find(m_aTwOptions);
+		// 标题允许截断，来源 ID 不能被任意长度的 Mod 名称挤出画面。
+		const char *pTitle = pOwner ? pOwner->m_Name.c_str() : Text("Mod options", "Mod 选项");
+		const float TitleWidth = std::max(0.f, std::min(TextRender()->TextWidth(17.f, pTitle),
+			Row.w - TextRender()->TextWidth(17.f, m_aTwOptions) - 30.f));
+		if(TitleWidth > 24.f)
+		{
+			CUIRect Title;
+			Row.VSplitLeft(TitleWidth + 2.f, &Title, &Row);
+			Row.VSplitLeft(24.f, nullptr, &Row);
+			Label(Title, pTitle, 17.f);
+		}
+		Label(Row, m_aTwOptions, 17.f);
 		if(DoButton_Menu(&s_Back, Text("Back", "返回"), 0, &Back))
 		{
 			m_aTwOptions[0] = '\0';
@@ -85,6 +116,11 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 		MainView.HSplitTop(10.f, nullptr, &MainView);
 		MainView.Draw(ColorRGBA(0, 0, 0, 0.25f), IGraphics::CORNER_ALL, 6.f);
 		MainView.Margin(8.f, &MainView);
+		if(Automatic && !(Custom && m_TwCustomOptions))
+		{
+			RenderTeeWeaveOptions(MainView);
+			return;
+		}
 		const bool Inside = m_Popup == POPUP_NONE && !GameClient()->m_GameConsole.IsActive() &&
 			!Ui()->ActiveItem() && Ui()->MouseHovered(&MainView);
 		const auto Cursor = Inside ? vec2(Ui()->MouseX() - MainView.x, Ui()->MouseY() - MainView.y) : vec2(-1, -1);
@@ -174,14 +210,14 @@ void CMenus::RenderSettingsTeeWeave(CUIRect MainView)
 	CUIRect Row, Name, Toggle;
 	Details.HSplitTop(25.0f, &Row, &Details);
 	Row.VSplitRight(118.0f, &Name, &Toggle);
-	if(!Mod.m_Id.empty() && Platform.Listening("settings.draw", Mod.m_Id))
+	if(HasOptions(Mod.m_Id.c_str()))
 	{
 		static CButtonContainer s_Options;
 		CUIRect Options;
 		Name.VSplitRight(6.f, &Name, nullptr);
 		Name.VSplitRight(118.f, &Name, &Options);
 		if(DoButton_Menu(&s_Options, Text("Options", "选项"), 0, &Options))
-			str_copy(m_aTwOptions, Mod.m_Id.c_str());
+			OpenTeeWeave(Mod.m_Id.c_str());
 	}
 	str_format(aText, sizeof(aText), "%s  %s", Mod.m_Id.c_str(), Mod.m_Version.c_str());
 	Label(Name, aText, 16.0f);

@@ -59,6 +59,93 @@ struct CFixture
 	}
 };
 
+void PlayerOptions(const fs::path &Root)
+{
+	CFixture F(Root);
+	const std::string Source = R"(
+local amount = weave.options.slider("amount", "粒子数量", 50, 1, 100)
+local style = weave.options.choice("style", "样式", 1, "点|线|星")
+weave.on("options.changed", function(key, value)
+	assert(weave.options.get(key) == value)
+	if key == "amount" then amount = value else style = value end
+	weave.test.add(value)
+end)
+weave.on("screen", function() weave.test.add(amount * style) end)
+)";
+	F.Script("trail", Source);
+	F.Script("other", Source);
+	F.Script("duplicate", Source + R"(weave.options.slider("amount", "重复", 10, 0, 100))");
+	F.Script("invalid", R"(weave.options.choice("shape","形状",2,"圆||方"))");
+	F.Script("range", R"(weave.options.slider("x","位置",1.5,1,10))");
+	F.Script("late", R"(weave.on("update", function() weave.options.slider("x","位置",5,1,10) end))");
+	F.m_Platform.Start();
+	auto &P = F.m_Platform;
+	CHECK(P.Active("trail") && P.Active("other") && P.Options("trail").size() == 2);
+	CHECK(!P.Active("duplicate") && !P.Active("invalid") && !P.Active("range"));
+	P.Emit("update", {TwNumber(0)});
+	CHECK(!P.Active("late") && P.Options("late").empty());
+	CHECK(!P.SetOption("unknown", "amount", 60) && !P.SetOption("trail", "bad", 60));
+	CHECK(!P.SetOption("trail", "amount", 101) && !P.SetOption("trail", "style", 0));
+	CHECK(P.SetOption("trail", "style", 2) && P.SetOption("trail", "amount", 80));
+	CHECK(P.SetOption("trail", "amount", 80) && F.m_Result == 82);
+	CHECK(P.Options("other")[0].m_Value == 50);
+	F.Reload();
+	F.m_Result = 0;
+	P.Emit("screen");
+	CHECK(F.m_Result == 160 + 50);
+	CHECK(P.ResetOptions("trail") && F.m_Result == 210 + 50 + 1);
+	F.Reload();
+	CHECK(P.Options("trail")[0].m_Value == 50 && P.Options("trail")[1].m_Value == 1);
+	CHECK(P.SetOption("trail", "amount", 90));
+	F.Script("trail", Source + "-- 更新后的文件");
+	F.Reload();
+	CHECK(P.Options("trail")[0].m_Value == 50);
+	P.Command("disable", "trail");
+	P.Pump();
+	CHECK(P.Options("trail").empty() && !P.SetOption("trail", "style", 1));
+}
+
+void OptionsStorageAndFailures(const fs::path &Root)
+{
+	CFixture F(Root);
+	F.Script("unsafe", R"(
+weave.options.choice("style", "主题", 2, "甲|乙")
+weave.options.slider("x", "位置", 4, -10, 10)
+)");
+	F.Script("quota", R"(
+weave.options.slider("size", "尺寸", 5, 1, 10)
+weave.on("options.changed", function() weave.test.add(1) end)
+)");
+	F.Script("badcallback", R"(
+weave.options.slider("size", "尺寸", 5, 1, 10)
+weave.on("options.changed", function() error("test callback failure") end)
+)");
+	F.Script("many", R"(
+for i=1,32 do weave.options.slider("size_" .. i, "尺寸", i, 1, 32) end
+)");
+	F.Script("too_many", R"(
+for i=1,33 do weave.options.slider("size_" .. i, "尺寸", i, 1, 33) end
+)");
+	CHECK(F.m_Catalog.Refresh());
+	// 非法选择项必须回退到默认值。合法的负数滑块仍然生效。
+	CHECK(F.m_Catalog.Write("unsafe", "tw.options", "style=0\nx=-5\n"));
+	// 无剩余键时，不能把写失败的值显示为已保存，也不能通知脚本。
+	for(int i = 0; i < 128; ++i)
+		CHECK(F.m_Catalog.Write("quota", "taken_" + std::to_string(i), "x"));
+	auto &P = F.m_Platform;
+	P.Start();
+	CHECK(P.Options("unsafe").size() == 2 && P.Options("unsafe")[0].m_Value == 2 && P.Options("unsafe")[1].m_Value == -5);
+	CHECK(P.Options("many").size() == 32 && P.Options("too_many").empty() && !P.Active("too_many"));
+	CHECK(!P.SetOption("quota", "size", 7));
+	CHECK(P.Options("quota").size() == 1 && P.Options("quota")[0].m_Value == 5 && F.m_Result == 0);
+	CHECK(P.Active("badcallback") && !P.SetOption("badcallback", "size", 7));
+	CHECK(!P.Active("badcallback") && P.Options("badcallback").empty());
+	P.Pump();
+	CHECK(P.Active("many") && P.Active("quota"));
+	CHECK(P.SetOption("many", "size_32", 1));
+	CHECK(P.ResetOptions("many") && P.Options("many")[31].m_Value == 32);
+}
+
 void IsolationAndReload(const fs::path &Root)
 {
 	CFixture F(Root);
@@ -364,6 +451,8 @@ int main(int argc, char **argv)
 		const auto Root = fs::current_path() / "tmp" / "tests" /
 			("platform-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 		CHECK(fs::create_directories(Root));
+		PlayerOptions(Root / "options");
+		OptionsStorageAndFailures(Root / "options_storage");
 		IsolationAndReload(Root / "isolation");
 		ServicesAndGrants(Root / "services");
 		TogglePreservesState(Root / "toggle");

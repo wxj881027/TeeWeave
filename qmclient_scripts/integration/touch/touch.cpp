@@ -12,6 +12,7 @@ struct SStep
 	float m_X;
 	float m_Y;
 	const char *m_pLabel;
+	float m_EndX = 0;
 };
 constexpr SStep STEPS[]{
 	{1014, 501, "TW_TOUCH_ENABLED"},
@@ -28,26 +29,36 @@ constexpr SStep STEPS[]{
 	{1014, 501, "TW_TOUCH_DISABLE"},
 };
 
+constexpr SStep OPTIONS[]{
+	{1053, 149, "TW_TOUCH_LARGER"},
+	{1053, 254, "TW_TOUCH_DOCK"},
+	{564, 307, "TW_TOUCH_MARGIN", 825},
+	{1000, 650, "TW_TOUCH_RESET"},
+};
+
 class CTouchTest
 {
 	teeweave::Host m_Host;
 	size_t m_Frame = 0;
+	bool m_Options = false;
 
 	TwValue Step()
 	{
 		const auto Frame = m_Frame++;
 		const auto Index = Frame / 30;
-		if(!Index || Index > sizeof(STEPS) / sizeof(SStep))
+		if(!Index || Index > (m_Options ? sizeof(OPTIONS) : sizeof(STEPS)) / sizeof(SStep))
 			return TwNil();
-		const auto &Step = STEPS[Index - 1];
+		const auto &Step = m_Options ? OPTIONS[Index - 1] : STEPS[Index - 1];
 		const auto Phase = Frame % 30;
-		if(Phase == 0 || Phase == 3)
+		const auto End = Step.m_EndX ? 8u : 3u;
+		if(Phase == 0 || Phase == End || (Step.m_EndX && Phase < End))
 		{
 			SDL_Event Event{};
-			Event.type = Phase == 0 ? SDL_FINGERDOWN : SDL_FINGERUP;
+			Event.type = Phase == 0 ? SDL_FINGERDOWN : Phase == End ? SDL_FINGERUP : SDL_FINGERMOTION;
 			Event.tfinger.touchId = 1;
 			Event.tfinger.fingerId = 1;
-			Event.tfinger.x = Step.m_X / 1280.f;
+			Event.tfinger.x = (Step.m_EndX ? Step.m_X + (Step.m_EndX - Step.m_X) * float(Phase) / End : Step.m_X) / 1280.f;
+			Event.tfinger.dx = Event.type == SDL_FINGERMOTION ? (Step.m_EndX - Step.m_X) / End / 1280.f : 0.f;
 			Event.tfinger.y = Step.m_Y / 720.f;
 			if(SDL_PushEvent(&Event) != 1)
 				return TwError("SDL touch event rejected");
@@ -64,8 +75,10 @@ public:
 	{
 		char aTest[2]{};
 		size_t Length = 0;
-		return getenv_s(&Length, aTest, sizeof(aTest), "TW_TEST_GESTURES") == 0 && Length == 2 && aTest[0] == '1' &&
-			m_Host.On("frame", [](void *pUser, const TwCall *) {
+		if(getenv_s(&Length, aTest, sizeof(aTest), "TW_TEST_GESTURES") != 0 || Length != 2)
+			return false;
+		m_Options = aTest[0] == '2';
+		return (m_Options || aTest[0] == '1') && m_Host.On("frame", [](void *pUser, const TwCall *) {
 				return static_cast<CTouchTest *>(pUser)->Step();
 			}, this);
 	}

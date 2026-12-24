@@ -4,6 +4,8 @@ TeeWeave 是基于 [DDNet 20.3](https://github.com/ddnet/ddnet/tree/fbe42487e32f
 
 当前为 `0.1.0-dev` 开发预览。官方协议版本沿用 DDNet，公开 SDK 的 ABI 为 `1.0`。本仓库保留上游授权与资源署名，客户端关闭上游自动更新与文件关联注册。
 
+[中文文档站](https://wxj881027.github.io/TeeWeave-Docs/) · [仓库 Wiki](docs/wiki/README.md) · [从零写第一个插件](docs/wiki/first-mod.md) · [试调速度表](https://wxj881027.github.io/TeeWeave-Docs/options.html#designer)
+
 ## 先试一个 Mod
 
 1. 在可写目录解压 Windows 包，运行 `TeeWeave.exe`。打开设置中的 **TeeWeave**，也可以按 F1 输入 `tw_settings`。
@@ -19,7 +21,7 @@ TeeWeave 是基于 [DDNet 20.3](https://github.com/ddnet/ddnet/tree/fbe42487e32f
 | 编译、测试与打包 | [Windows 开发指南](docs/规格/Windows开发.md) |
 | 维护宿主与跟进上游 | [架构和边界](docs/规格/TeeWeave.md) · [Windows 验证记录](docs/归档/Windows验证.md) |
 
-如果只编译公开 SDK 示例，解压 `TeeWeave-Windows-x64-SDK.zip` 即可，参见包内 `SDK/README.md`。使用构建专属 C++ 对象还需要目标客户端的源码与生成头文件。
+如果只编译公开 SDK 示例，解压随版本提供的 `-SDK.zip` 即可，参见包内 `SDK/README.md`。使用构建专属 C++ 对象还需要目标客户端的源码与生成头文件。
 
 ## 从源码构建
 
