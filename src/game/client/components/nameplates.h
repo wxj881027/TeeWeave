@@ -15,6 +15,7 @@ private:
 	CNamePlatesData *m_pData;
 
 public:
+	float AnchorOffset(int ClientId) const;
 	void RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *pPlayerInfo, float Alpha);
 	void RenderNamePlatePreview(vec2 Position, int Dummy);
 	void ResetNamePlates();

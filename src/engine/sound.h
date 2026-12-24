@@ -96,6 +96,8 @@ public:
 
 	virtual int MixingRate() const = 0;
 	virtual void Mix(short *pFinalOut, unsigned Frames) = 0;
+	virtual vec2 ReadOutputPeaks() { return vec2(0.f, 0.f); }
+	virtual unsigned ReadOutputSamples(double *, unsigned) { return 0; }
 
 	// useful for thread synchronization
 	virtual void PauseAudioDevice() = 0;

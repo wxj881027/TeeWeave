@@ -958,6 +958,13 @@ IClient::CSnapItem CClient::SnapGetItem(int SnapId, int Index) const
 	return Item;
 }
 
+const CSnapshot *CClient::ConnectionSnapshot(int Conn) const
+{
+	if(Conn < 0 || Conn >= NUM_DUMMIES || !m_aapSnapshots[Conn][SNAP_CURRENT])
+		return nullptr;
+	return m_aapSnapshots[Conn][SNAP_CURRENT]->m_pAltSnap;
+}
+
 const void *CClient::SnapFindItem(int SnapId, int Type, int Id) const
 {
 	if(!m_aapSnapshots[g_Config.m_ClDummy][SnapId])
@@ -5273,10 +5280,7 @@ int main(int argc, const char **argv)
 		pFutureFileLogger->Set(log_logger_noop());
 	}
 
-	// Register protocol and file extensions
-#if defined(CONF_FAMILY_WINDOWS)
-	pClient->ShellRegister();
-#endif
+	// TeeWeave 不接管原版的协议与文件关联。
 
 	// Do not automatically translate touch events to mouse events and vice versa.
 	SDL_SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");

@@ -12,6 +12,7 @@
 #include <game/client/gameclient.h>
 #include <game/client/prediction/entities/character.h>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -550,7 +551,7 @@ public:
 		for(auto &Part : m_vpParts)
 			Part->Update(This, Data);
 	}
-	void Render(CGameClient &This, const vec2 &PositionBottomMiddle)
+	float Render(CGameClient &This, const vec2 &PositionBottomMiddle)
 	{
 		dbg_assert(m_Inited, "Tried to render uninited nameplate");
 		vec2 Position = PositionBottomMiddle;
@@ -580,6 +581,7 @@ public:
 		}
 		RenderLine(This, Position, LineSize, Start, m_vpParts.end());
 		This.Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		return PositionBottomMiddle.y - Position.y + LineSize.y;
 	}
 	vec2 Size() const
 	{
@@ -620,7 +622,13 @@ class CNamePlates::CNamePlatesData
 {
 public:
 	CNamePlate m_aNamePlates[MAX_CLIENTS];
+	float m_aOffsets[MAX_CLIENTS]{};
 };
+
+float CNamePlates::AnchorOffset(int ClientId) const
+{
+	return m_pData->m_aOffsets[ClientId];
+}
 
 void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *pPlayerInfo, float Alpha)
 {
@@ -763,7 +771,8 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	// Check if the nameplate is actually on screen
 	CNamePlate &NamePlate = m_pData->m_aNamePlates[pPlayerInfo->m_ClientId];
 	NamePlate.Update(*GameClient(), Data);
-	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
+	const float Offset = (float)g_Config.m_ClNamePlatesOffset;
+	m_pData->m_aOffsets[pPlayerInfo->m_ClientId] = Offset + NamePlate.Render(*GameClient(), Position - vec2(0.0f, Offset));
 }
 
 void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
@@ -857,6 +866,7 @@ void CNamePlates::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
+	std::fill_n(m_pData->m_aOffsets, MAX_CLIENTS, (float)g_Config.m_ClNamePlatesOffset);
 
 	int ShowDirection = g_Config.m_ClShowDirection;
 #if defined(CONF_VIDEORECORDER)

@@ -39,6 +39,7 @@ class CMapImages : public CComponent, public IMapImages
 	friend class CMenuBackground;
 
 	IGraphics::CTextureHandle m_aTextures[MAX_MAPIMAGES];
+	unsigned char m_aTextureUsage[MAX_MAPIMAGES]{};
 	int m_Count;
 
 	char m_aEntitiesPath[IO_MAX_PATH_LENGTH];
@@ -48,6 +49,10 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 
 	IGraphics::CTextureHandle Get(int Index) const override { return m_aTextures[Index]; }
+	int TextureUsage(int Index) const
+	{
+		return Index >= 0 && Index < m_Count && m_aTextures[Index].IsValid() && !m_aTextures[Index].IsNullTexture() ? m_aTextureUsage[Index] : 0;
+	}
 	int Num() const override { return m_Count; }
 
 	void OnMapLoadImpl(class CLayers *pLayers, class IMap *pMap);

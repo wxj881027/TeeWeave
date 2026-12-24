@@ -76,6 +76,7 @@
 #include <generated/protocol7.h>
 #include <generated/protocolglue.h>
 
+#include <game/bridge.h>
 #include <game/client/projectile_data.h>
 #include <game/localization.h>
 #include <game/mapitems.h>
@@ -86,6 +87,8 @@
 #include <limits>
 
 using namespace std::chrono_literals;
+
+CGameClient::~CGameClient() = default;
 
 const char *CGameClient::Version() const { return GAME_VERSION; }
 const char *CGameClient::NetVersion() const { return GAME_NETVERSION; }
@@ -208,6 +211,8 @@ void CGameClient::OnConsoleInit()
 	// let all the other components register their console commands
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnConsoleInit();
+
+	m_pTeeWeave = std::make_unique<tw::CBridge>(*this);
 
 	Console()->Chain("cl_languagefile", ConchainLanguageUpdate, this);
 
@@ -444,6 +449,7 @@ void CGameClient::OnInit()
 	}
 
 	m_Menus.FinishLoading();
+	m_pTeeWeave->Start();
 	log_trace("gameclient", "initialization finished after %.2fms", (time_get() - OnInitStart) * 1000.0f / (float)time_freq());
 }
 
@@ -501,6 +507,7 @@ void CGameClient::OnUpdate()
 
 void CGameClient::OnInput(const IInput::CEvent &Event)
 {
+	m_pTeeWeave->Input(Event);
 	for(auto &pComponent : m_vpInput)
 	{
 		// Events with flag `FLAG_RELEASE` must always be forwarded to all components so keys being
@@ -593,6 +600,8 @@ void CGameClient::OnConnected()
 	for(auto &pComponent : m_vpAll)
 	{
 		pComponent->OnMapLoad();
+		if(pComponent == &m_MapImages)
+			m_pTeeWeave->MapLoaded();
 		pComponent->OnReset();
 	}
 	Ui()->OnReset();
@@ -618,6 +627,7 @@ void CGameClient::OnConnected()
 
 void CGameClient::OnReset()
 {
+	m_pTeeWeave->Reset();
 	InvalidateSnapshot();
 
 	m_EditorMovementDelay = 5;
@@ -798,8 +808,9 @@ void CGameClient::OnRender()
 	UpdateSpectatorCursor();
 
 	// render all systems
-	for(auto &pComponent : m_vpAll)
-		pComponent->OnRender();
+	m_pTeeWeave->Frame();
+	for(auto *pComponent : m_vpAll)
+		m_pTeeWeave->RenderComponent(pComponent);
 	Ui()->OnRenderTooltip();
 
 	// clear all events/input for this frame
@@ -1276,6 +1287,7 @@ void CGameClient::OnStateChange(int NewState, int OldState)
 
 void CGameClient::OnShutdown()
 {
+	m_pTeeWeave->Shutdown();
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnShutdown();
 
@@ -2398,6 +2410,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnNewSnapshot();
+	m_pTeeWeave->Snapshot(DummySwapped);
 
 	// notify editor when local character moved
 	UpdateEditorIngameMoved();

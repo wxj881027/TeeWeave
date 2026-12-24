@@ -774,7 +774,7 @@ class CGraphics_Threaded : public IEngineGraphics
 	class IStorage *m_pStorage;
 	class IEngine *m_pEngine;
 
-	int m_CurIndex;
+	int m_CurIndex = -1;
 
 	CCommandBuffer::SVertex m_aVertices[CCommandBuffer::MAX_VERTICES];
 	CCommandBuffer::SVertexTex3DStream m_aVerticesTex3D[CCommandBuffer::MAX_VERTICES];
@@ -787,6 +787,15 @@ class CGraphics_Threaded : public IEngineGraphics
 
 	float m_Rotation;
 	EDrawing m_Drawing;
+	struct SExtensionState
+	{
+		CCommandBuffer::SState m_State;
+		CCommandBuffer::SColor m_aColor[4];
+		CCommandBuffer::STexCoord m_aTexture[4];
+		float m_Rotation;
+		int m_CurIndex;
+		bool m_Active = false;
+	} m_ExtensionState;
 	bool m_DoScreenshot;
 	char m_aScreenshotName[IO_MAX_PATH_LENGTH];
 
@@ -920,6 +929,8 @@ public:
 
 	void MapScreen(const CScreenRect &ScreenRect) override;
 	CScreenRect GetScreen() const override;
+	bool BeginExtensionDraw() override;
+	void EndExtensionDraw() override;
 
 	void LinesBegin() override;
 	void LinesEnd() override;

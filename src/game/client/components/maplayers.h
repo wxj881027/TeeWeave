@@ -37,6 +37,7 @@ public:
 private:
 	CRenderLayerParams m_Params;
 	CMapRenderer m_MapRenderer;
+	bool m_UsingExternalRenderer = false;
 	CEnvelopeState m_EnvEvaluator;
 };
 

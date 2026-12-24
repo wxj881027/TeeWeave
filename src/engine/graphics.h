@@ -336,6 +336,10 @@ public:
 
 	virtual CScreenRect GetScreen() const = 0;
 
+	// 扩展只能在完整的绘制批次之间插入。实现不具备状态隔离能力时跳过该阶段。
+	virtual bool BeginExtensionDraw() { return false; }
+	virtual void EndExtensionDraw() {}
+
 	// TODO: These should perhaps not be virtuals
 	virtual void BlendNone() = 0;
 	virtual void BlendNormal() = 0;

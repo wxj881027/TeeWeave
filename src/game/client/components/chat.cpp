@@ -24,6 +24,7 @@
 #include <game/client/components/scoreboard.h>
 #include <game/client/components/skins.h>
 #include <game/client/components/sounds.h>
+#include <game/bridge.h>
 #include <game/client/gameclient.h>
 #include <game/localization.h>
 
@@ -781,6 +782,7 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 		PreviousLine.m_aYOffset[1] = -1.0f;
 
 		FChatMsgCheckAndPrint(PreviousLine);
+		GameClient()->m_pTeeWeave->Chat(ClientId, Team, PreviousLine.m_aText);
 		return;
 	}
 
@@ -883,6 +885,7 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 	}
 
 	FChatMsgCheckAndPrint(CurrentLine);
+	GameClient()->m_pTeeWeave->Chat(ClientId, Team, CurrentLine.m_aText);
 
 	// play sound
 	int64_t Now = time();

@@ -1,0 +1,109 @@
+# Windows 开发、验证和打包
+
+## 准备
+
+只支持 Windows x64。安装 Visual Studio 2022 的桌面 C++ 工作负载、Windows SDK、CMake 3.24 或更高版本、Ninja、Python 3.10 或更高版本，以及 Rust 的 `x86_64-pc-windows-msvc` 工具链。首次构建需要取得子模块与 Cargo 依赖。所有命令均在包含 TeeWeave 源码的分支根目录执行。
+
+```bat
+git submodule update --init --recursive
+git submodule status
+```
+
+- `ddnet-libs` 使用上游固定提交，`third_party/luau` 固定在 [0.751](https://github.com/luau-lang/luau/tree/658989e5a686c2983fc47bbf28c20a4733aef232)。不要把其他客户端目录作为运行时依赖。
+- Vulkan 构建需要 `glslangValidator` 和 `spirv-opt`。可以通过 Vulkan SDK 提供，或在配置时指定 `-DSPIRV_OPTIMIZER_PROGRAM:FILEPATH=C:/工具目录/spirv-opt.exe`。检查 [BuildVulkanShaders.cmake](../../cmake/BuildVulkanShaders.cmake) 的查找顺序。只有 OpenGL 时使用 `-DVULKAN=OFF`，并在客户端检查中指定 `--driver OpenGL`。
+- [Windows 构建入口](../../qmclient_scripts/cmake-windows.cmd) 调用 VS 的 x64 开发环境。下面使用 CMD 语法。每个命令都需要等上一个命令结束，同一目录的编译、测试、打包不能并行运行。
+
+## 编译和行为测试
+
+```bat
+qmclient_scripts\cmake-windows.cmd -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSERVER=ON -DTOOLS=OFF -DDOWNLOAD_GTEST=OFF -DVULKAN=ON -DPREFER_BUNDLED_LIBS=ON
+qmclient_scripts\cmake-windows.cmd --build build --target game-client game-server tw_check_bins -j 8
+ctest --test-dir build -C Release --output-on-failure --timeout 25 -R "^tw\."
+```
+
+`game-client` 生成 `build/TeeWeave.exe`、`build/twctl.exe` 与游戏资源。`game-server` 只供本地联机验证。`tw_check_bins` 构建独立测试、示例 DLL 及测试后端。未安装 GTest 也可运行 TeeWeave 自己的 CTest 测试。
+
+| 测试 | 主要观察点 |
+| --- | --- |
+| `tw.catalog` | 清单、文件约束、重复 ID、依赖、替换选择、存储隔离、内容变更和信任 |
+| `tw.luau` | 真实 VM 的加载、脚本异常、中断、内存预算、参数转换和合成游戏数据 |
+| `tw.docs` | 按真实 Luau 声明语法解析导出结果，校验类型和重载 |
+| `tw.platform` | 通过公共接口加载脚本与 DLL，检查依赖失效、强制重载、增量刷新、单独授权和不同运行时 |
+| `tw.registry` | 对象所有权、过期句柄、主线程、重入和持久化写入配额 |
+| `tw.audio` | 按需发布游戏混音窗口，检查幅值、左右顺序、并发一致性和重置 |
+
+[teeweave/tests/abi_v1.c](../../teeweave/tests/abi_v1.c) 在编译 `tw_platform_tests` 时固定 ABI 1.0 的字段偏移和按值传递的布局。它不能代替加载旧 DLL 的运行验证。
+
+## 真实客户端
+
+以下脚本只从工作区复制开发产物，在 `tmp/` 下创建自己的存档和 Mod 目录。图形客户端运行在独立 Windows 桌面，不切换当前桌面。HTTP 请求指向本地不监听的临时端口，测试不依赖公共服务器。`audio` 场景使用 SDL 的 `dummy` 音频输出。
+
+```bat
+python -B qmclient_scripts/integration/client_smoke.py
+python -B qmclient_scripts/integration/client_smoke.py --case mismatch
+python -B qmclient_scripts/integration/client_smoke.py --case untrusted
+python -B qmclient_scripts/integration/client_smoke.py --case factory
+python -B qmclient_scripts/integration/settings_smoke.py --driver Vulkan
+python -B qmclient_scripts/integration/settings_smoke.py --driver OpenGL --english
+python -B qmclient_scripts/integration/world_smoke.py --driver OpenGL --examples --play
+python -B qmclient_scripts/integration/world_smoke.py --driver Vulkan --renderer --examples --play
+python -B qmclient_scripts/integration/renderer_smoke.py --driver Vulkan
+python -B qmclient_scripts/integration/renderer_smoke.py --driver OpenGL
+```
+
+`client_smoke.py` 默认覆盖空载、叠加绘制、后端代理和音频。后三个指定场景检查构建不匹配、未信任和后端工厂失败时的回退。`settings_smoke.py` 用游戏本地控制台验证增量刷新、依赖停启和导出，并保留 `settings.png` 与 `options.png`。`world_smoke.py` 使用回环地址、本地临时端口和随附地图，`--renderer` 安装经测试脚本核对摘要的示例地图 DLL。`--play` 通过测试专用后端在无焦点桌面触发 DDNet 截图，附带分身、聊天、武器、绑定和计分板操作。不要把测试后端复制到玩家的 Mods 目录。
+
+`renderer_smoke.py` 同时放入允许替换地图的 Luau 测试脚本与地图示例 DLL。未选择时验证原版优先，随后切至 DLL、切至故意报错的脚本、再切回 DLL。检查独立 HUD 的实例与地图加载和释放次数，保留四张截图用于确认回退画面。
+
+## 设置页交互
+
+用随仓库的 Windows SDL2 生成单独的触控测试 DLL。仅在测试脚本创建的独立桌面使用。该 DLL 不随便携包分发，未设置测试环境变量时拒绝启动。
+
+```bat
+qmclient_scripts\cmake-windows.cmd -S qmclient_scripts/integration/touch -B tmp/tw-touch -G Ninja -DCMAKE_BUILD_TYPE=Release
+qmclient_scripts\cmake-windows.cmd --build tmp/tw-touch
+python -B qmclient_scripts/integration/settings_smoke.py --touch --driver Vulkan
+python -B qmclient_scripts/integration/settings_smoke.py --touch --driver OpenGL --english
+```
+
+`--touch` 固定使用 1280 × 720 的开发实例，将触控事件送入该实例的 SDL 队列。先启用临时脚本，检查取消、仅授权一项与撤销后的脚本权限，再在列表中选择聊天气泡，启用并打开脚本选项，修改时长，返回并禁用。通过脚本运行日志、实际授权记录和私有存储检查结果。布局变化后需要同步核对测试坐标。
+
+## 性能复测
+
+```bat
+python -B qmclient_scripts/integration/frame_times.py --rounds 3 --seconds 6
+python -B qmclient_scripts/integration/frame_times.py --tiles --rounds 3 --seconds 6
+python -B qmclient_scripts/integration/frame_times.py --cap 1000 --rounds 3 --seconds 6
+python -B qmclient_scripts/integration/frame_times.py --render-cap 1000 --rounds 3 --seconds 6
+```
+
+第一条比较空载、十个空回调脚本及五个参考 Mod。第二条比较同一地图样式逐帧提交与静态几何缓存。第三条把前台与后台客户端的帧率上限设为 1000，也可指定 500。窗口失焦时，DDNet 的休眠可能让实际帧率低于设定值。第四条只用 `gfx_refresh_rate` 限制渲染帧率，可改用 `--render-cap 500`。它不限制主循环，适合在独立桌面观察高帧率下的帧间隔。产物保留在打印的临时目录，`results.json` 包含各次帧数、均值、分位数、超过 2 ms 的帧占比和 FPS。不要在后台编译时采集数据。
+
+需要上游对照时，在隔离目录导出本仓库的 DDNet 导入提交 `d1bcadd85dfc57dbdd080aa26557f85324a9f1e2`。使用同一 `ddnet-libs`，仅在临时对照副本中停用启动时的 `pClient->ShellRegister()`，避免更改系统文件关联。在上面的配置命令中改用 `-S tmp/ref-source -B tmp/ref-build -DCLIENT_EXECUTABLE=DDNetReference`，用同一包装脚本构建该目录的 `game-client`。确认 `tmp/ref-build/DDNetReference.exe` 来自这个对照构建后，为未指定 `--tiles` 的性能命令加入 `--reference`。
+
+## 便携包
+
+先运行 `settings_smoke.py`。程序在启用示例前用 `tw_api` 导出了内建 API。将它打印的目录下的 `TeeWeave` 路径作为 `--api`。每次打包使用全新的输出目录。下面的 `settings-XXXXXXXX` 需要换成这次日志中的实际目录名。
+
+```bat
+python -B qmclient_scripts/package_windows.py --build build --api tmp/settings-XXXXXXXX/Vulkan/TeeWeave --output tmp/TeeWeave-Windows-x64 --zip --sdk-zip
+build\teeweave\tw_api_tests.exe tmp\TeeWeave-Windows-x64\SDK\weave.d.luau
+python -B qmclient_scripts/integration/portable_smoke.py tmp/TeeWeave-Windows-x64 --driver OpenGL
+python -B qmclient_scripts/integration/portable_smoke.py tmp/TeeWeave-Windows-x64 --driver Vulkan
+```
+
+打包器检查客户端、生成头文件和 API 的内部构建号，收集运行库、数据、许可、开发头文件、示例及生成的类型声明。`--zip` 生成完整便携包，`--sdk-zip` 另生成 `TeeWeave-Windows-x64-SDK.zip`。压缩后逐项校验并报告 SHA-256。用 `tw_api_tests` 检查包内实际生成的 Luau 类型声明语法。验证脚本再次复制便携包的运行文件，首次启动校对脚本开关与导出文件，第二次启动加载无清单的中文文件名脚本，第三次从另一个有自己配置和数据的临时目录启动。测试会检查空的 `save/` 缺失时能否重建，以及启动时是否误读或改写了工作目录的配置。便携包不含授权记录、玩家数据、后端测试 DLL 或服务端。安装位置需要允许写入 `save/` 和 `TeeWeave/`。
+
+## 独立 SDK 接入验证
+
+先把上述两份 ZIP 解压到工作区全新的 `tmp/zip-check/` 目录。客户端包自带的 SDK 位于 `TeeWeave-Windows-x64/SDK/`，另一个独立包解压后为同级 `SDK/`。只对本次从可信源码构建的临时产物执行下列步骤，测试会在临时副本内核对并信任计数器 DLL。
+
+```bat
+qmclient_scripts\cmake-windows.cmd -S tmp/zip-check/SDK/native-example -B tmp/final-sdk-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+qmclient_scripts\cmake-windows.cmd --build tmp/final-sdk-native
+qmclient_scripts\cmake-windows.cmd -S tmp/zip-check/SDK/map-example -B tmp/final-sdk-map -G Ninja -DCMAKE_BUILD_TYPE=Release
+qmclient_scripts\cmake-windows.cmd --build tmp/final-sdk-map
+python -B qmclient_scripts/integration/sdk_smoke.py tmp/zip-check/TeeWeave-Windows-x64 tmp/zip-check/SDK tmp/final-sdk-native --driver Vulkan
+```
+
+`sdk_smoke.py` 使用独立编译出的计数器和 SDK 中的 `use_counter.luau`，先检查未经信任时脚本不能使用服务。客户端运行期间用 `twctl` 按文件摘要信任、刷新、导出声明，连接本地服务器并断开，观察跨语言对象和事件。撤销信任并刷新后检查脚本依赖与导出内容。独立地图 DLL 的安装步骤见 [SDK 指南](../../teeweave/README.md)。

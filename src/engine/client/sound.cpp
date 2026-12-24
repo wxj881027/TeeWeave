@@ -175,9 +175,38 @@ void CSound::Mix(short *pFinalOut, unsigned Frames)
 	for(unsigned i = 0; i < Frames * 2; i++)
 		pFinalOut[i] = std::clamp<int>(((m_pMixBuffer[i] * MasterVol) / 101) >> 8, std::numeric_limits<short>::min(), std::numeric_limits<short>::max());
 
+	// 仅按需统计本次游戏混音，音频线程不调用插件，不传出缓冲区。
+	m_OutputSamples.Publish(pFinalOut, Frames, m_MixingRate);
+	if(m_RequestPeaks.exchange(false, std::memory_order_relaxed))
+	{
+		int Left = 0, Right = 0;
+		for(unsigned i = 0; i < Frames * 2; i += 2)
+		{
+			Left = std::max(Left, std::abs(int(pFinalOut[i])));
+			Right = std::max(Right, std::abs(int(pFinalOut[i + 1])));
+		}
+		m_OutputPeaks.store(uint32_t(Left) | (uint32_t(Right) << 16), std::memory_order_relaxed);
+	}
+
 #if defined(CONF_ARCH_ENDIAN_BIG)
 	swap_endian(pFinalOut, sizeof(short), Frames * 2);
 #endif
+}
+
+unsigned CSound::ReadOutputSamples(double *pOut, unsigned Capacity)
+{
+	if(!m_SoundEnabled || !HasAudioOutput())
+		return 0;
+	return m_OutputSamples.Read(pOut, Capacity);
+}
+
+vec2 CSound::ReadOutputPeaks()
+{
+	if(!m_SoundEnabled || !HasAudioOutput())
+		return vec2(0.f, 0.f);
+	m_RequestPeaks.store(true, std::memory_order_relaxed);
+	const uint32_t Peaks = m_OutputPeaks.load(std::memory_order_relaxed);
+	return vec2(float(Peaks & 0xffff) / 32768.f, float(Peaks >> 16) / 32768.f);
 }
 
 static void SdlCallback(void *pUser, Uint8 *pStream, int Len)
@@ -289,6 +318,9 @@ void CSound::CloseDevice()
 		return;
 
 	SDL_CloseAudioDevice(m_Device);
+	m_OutputSamples.Reset();
+	m_OutputPeaks.store(0, std::memory_order_relaxed);
+	m_RequestPeaks.store(false, std::memory_order_relaxed);
 	m_Device = 0;
 }
 

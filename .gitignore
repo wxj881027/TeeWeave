@@ -157,3 +157,8 @@ tags
 *.vcxproj
 *.zip
 # tidy-alphabetical-end
+
+/tmp/
+/build/
+
+!/qmclient_scripts/cmake-windows.cmd

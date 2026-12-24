@@ -64,7 +64,8 @@ void CMapImages::OnMapLoadImpl(class CLayers *pLayers, IMap *pMap)
 	pMap->GetType(MAPITEMTYPE_IMAGE, &Start, &m_Count);
 	m_Count = std::clamp<int>(m_Count, 0, MAX_MAPIMAGES);
 
-	unsigned char aTextureUsedByTileOrQuadLayerFlag[MAX_MAPIMAGES] = {0}; // 0: nothing, 1(as flag): tile layer, 2(as flag): quad layer
+	auto &aTextureUsedByTileOrQuadLayerFlag = m_aTextureUsage;
+	std::fill_n(aTextureUsedByTileOrQuadLayerFlag, MAX_MAPIMAGES, 0); // 1 表示瓦片图集，2 表示二维四边形纹理。
 	for(int GroupIndex = 0; GroupIndex < pLayers->NumGroups(); GroupIndex++)
 	{
 		const CMapItemGroup *pGroup = pLayers->GetGroup(GroupIndex);
