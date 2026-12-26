@@ -1,4 +1,5 @@
 #include "registry.h"
+#include <luau/runtime.h>
 #include <teeweave/build.h>
 
 #include <algorithm>
@@ -114,12 +115,14 @@ bool SInstance::CanSee(const SInstance *pOther) const
 CRegistry::CRegistry(CCatalog &Catalog, FLog Log) :
 	m_Catalog(Catalog), m_Log(std::move(Log))
 {
+	RegisterOptions();
 	Add("storage.read", "string->string", "", "Read a private key. Missing keys return nil.", {nullptr,
 		[](void *pUser, const TwCall *pCall) {
 			auto &Host = *static_cast<CRegistry *>(pUser);
 			auto &Owner = *Host.m_apChain[Host.m_Depth - 1];
 			const auto &Key = pCall->args[0];
-			if(!Host.m_Catalog.Read(Owner.Id(), {static_cast<const char *>(Key.data), Key.size}, Owner.m_Storage))
+			const auto Name = std::string_view(static_cast<const char *>(Key.data), Key.size);
+			if(Name == "tw.options" || Name == "tw.bindings" || !Host.m_Catalog.Read(Owner.Id(), Name, Owner.m_Storage))
 				return TwNil();
 			return TwText(Owner.m_Storage.data(), Owner.m_Storage.size());
 		}, this});
@@ -129,7 +132,8 @@ CRegistry::CRegistry(CCatalog &Catalog, FLog Log) :
 			const auto &Key = pCall->args[0];
 			const auto &Value = pCall->args[1];
 			auto &Owner = *Host.m_apChain[Host.m_Depth - 1];
-			if(!Owner.AllowWrite(std::chrono::steady_clock::now()))
+			const auto Name = std::string_view(static_cast<const char *>(Key.data), Key.size);
+			if(Name == "tw.options" || Name == "tw.bindings" || !Owner.AllowWrite(std::chrono::steady_clock::now()))
 				return TwBool(false);
 			return TwBool(Host.m_Catalog.Write(Owner.Id(), {static_cast<const char *>(Key.data), Key.size},
 				{static_cast<const char *>(Value.data), Value.size}));
@@ -275,6 +279,47 @@ TwValue CRegistry::Call(SInstance &From, const char *pName, std::span<const TwVa
 	return Result;
 }
 
+void CRegistry::Profile(bool Enabled)
+{
+	m_Profile = Enabled;
+	m_Summary = {};
+	m_Frames = 0;
+	for(auto &[Id, pOwner] : m_Instances)
+		pOwner->m_Metrics = {};
+}
+
+void CRegistry::DrawBudget(unsigned Microseconds)
+{
+	m_DrawBudget = {uint64_t(Microseconds) * 1000, 0};
+}
+
+void CRegistry::NextFrame()
+{
+	if(m_Profile || m_DrawBudget.m_LimitNs)
+		++m_Frames;
+	m_DrawBudget.m_UsedNs = 0;
+}
+
+SModMetrics CRegistry::Metrics(std::string_view Id) const
+{
+	SModMetrics Result;
+	if(Id.empty())
+	{
+		Result = m_Summary;
+		for(const auto &[Name, pOwner] : m_Instances)
+			if(pOwner->m_Active)
+				Result.m_Heap += TwLuauHeap(pOwner->m_pState, pOwner->m_pfnUnload);
+	}
+	else if(const auto It = m_Instances.find(Id); It != m_Instances.end())
+	{
+		const auto *p = It->second;
+		Result = p->m_Metrics;
+		Result.m_Heap = TwLuauHeap(p->m_pState, p->m_pfnUnload);
+	}
+	Result.m_Frames = m_Frames;
+	return Result;
+}
+
 bool CRegistry::Dispatch(const char *pName, std::span<const TwValue> Args, void *pInternal, std::string_view Only, SInstance *pFrom, bool FreshOnly)
 {
 	const auto It = m_Entries.find(pName);
@@ -285,13 +330,38 @@ bool CRegistry::Dispatch(const char *pName, std::span<const TwValue> Args, void 
 		return false;
 	if(pFrom)
 		m_apChain[m_Depth++] = pFrom;
+	// 自选软预算只约束装饰层，不能截断按键松开、模拟、资源释放、管理页或接管者。
+	const bool Outer = !pFrom && !m_Depth;
+	const bool Limited = Outer && m_DrawBudget.m_LimitNs && (B.m_Name == "hud.draw" ||
+		B.m_Name == "world.after_background" || B.m_Name == "world.before_players" ||
+		B.m_Name == "world.after_players" || B.m_Name == "world.after_foreground" || B.m_Name == "world.after_names");
+	const bool Measure = Outer && (m_Profile || Limited);
 	bool Handled = false;
 	for(const auto &L : B.m_vSubscribers)
 	{
 		auto &Owner = *L.m_pOwner;
 		if(!Owner.m_Active || (FreshOnly && Owner.m_Retained) || (!Only.empty() && Owner.Id() != Only) || !Allowed(Owner, B.m_Permission.c_str()))
 			continue;
+		if(Limited && m_DrawBudget.Exhausted())
+		{
+			++Owner.m_Metrics.m_Skipped;
+			++m_Summary.m_Skipped;
+			continue;
+		}
+		using TClock = std::chrono::steady_clock;
+		const auto Start = Measure ? TClock::now() : TClock::time_point{};
 		TwValue Result = Invoke(L, {Args.data(), Args.size(), pFrom ? pFrom->Id() : "teeweave", Owner.Advanced() ? pInternal : nullptr});
+		if(Measure)
+		{
+			const auto Duration = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(TClock::now() - Start).count());
+			if(Limited)
+				m_DrawBudget.m_UsedNs += Duration;
+			if(m_Profile)
+			{
+				Owner.m_Metrics.Sample(m_Frames, Duration);
+				m_Summary.Sample(m_Frames, Duration);
+			}
+		}
 		if(Result.type == TW_ERROR)
 		{
 			const std::string Reason = Result.data ? std::string(static_cast<const char *>(Result.data), std::min<size_t>(Result.size, 2048)) : "invalid callback";
@@ -356,6 +426,7 @@ int CRegistry::Drop(SInstance &Mod, TwValue Value)
 
 void CRegistry::Prepare(SInstance &Mod)
 {
+	m_Instances.insert_or_assign(Mod.Id(), &Mod);
 	Mod.m_Api = {sizeof(TwApi), TW_ABI_MAJOR, TW_ABI_MINOR, &Mod, Mod.Id(), TW_BUILD_ID,
 		[](void *p, const char *s) {
 			auto &M = Self(p);
@@ -419,6 +490,7 @@ const SRuntime *CRegistry::Runtime(std::string_view Name) const
 
 void CRegistry::Remove(SInstance &Mod)
 {
+	m_Instances.erase(Mod.Id());
 	Mod.m_Active = false;
 	for(auto It = m_Objects.begin(); It != m_Objects.end();)
 	{

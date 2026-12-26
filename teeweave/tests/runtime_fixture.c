@@ -26,11 +26,17 @@ static int Create(const TwApi *api, const char *source, size_t size, void **stat
 	*state = NULL;
 	if(!api || !size || size > 4 || !api->allowed(api->ctx, "runtime.test.runtime"))
 		return 1;
-	for(i = 0; i < size; ++i)
+	// 测试语言还支持以零字节起始、后接 16 位小端数的二进制程序。
+	if(size == 3 && source[0] == '\0')
+		value = (unsigned char)source[1] | ((unsigned)(unsigned char)source[2] << 8);
+	else
 	{
-		if(source[i] < '0' || source[i] > '9')
-			return 1;
-		value = value * 10 + (source[i] - '0');
+		for(i = 0; i < size; ++i)
+		{
+			if(source[i] < '0' || source[i] > '9')
+				return 1;
+			value = value * 10 + (source[i] - '0');
+		}
 	}
 	for(i = 0;; ++i)
 	{

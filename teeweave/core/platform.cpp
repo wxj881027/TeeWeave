@@ -1,11 +1,13 @@
 #include "platform.h"
 #include "api_docs.h"
+#include "bindings.h"
 #include "registry.h"
 #include <luau/runtime.h>
 #include <mods/files.h>
 #include <teeweave/build.h>
 
 #include <algorithm>
+#include <charconv>
 #include <cstdio>
 
 namespace tw
@@ -15,6 +17,108 @@ namespace
 bool Backend(const SMod &Mod)
 {
 	return std::find(Mod.m_vReplaces.begin(), Mod.m_vReplaces.end(), "backend") != Mod.m_vReplaces.end();
+}
+
+using TChanges = std::vector<std::pair<SOption *, int>>;
+using TData = std::map<std::string, std::string, std::less<>>;
+
+std::string PackOptions(SInstance &Owner, const TChanges &vChanges)
+{
+	std::string Saved;
+	auto Change = vChanges.begin();
+	// 两个调用方都按声明顺序产生变更。写入成功前实例仍然持有原值。
+	for(auto &Option : Owner.m_vOptions)
+	{
+		int Next = Option.m_Value;
+		if(Change != vChanges.end() && Change->first == &Option)
+		{
+			Next = Change->second;
+			++Change;
+		}
+		Saved += Option.m_Key + "=" + std::to_string(Next) + "\n";
+	}
+	return Saved;
+}
+
+bool Publish(CPlatform &Host, SInstance &Owner, const TChanges &vChanges)
+{
+	for(const auto &[pOption, Next] : vChanges)
+		pOption->m_Value = Next;
+	for(const auto &[pOption, Next] : vChanges)
+	{
+		if(!Owner.m_Active)
+			break;
+		Host.EmitTo(Owner.Id(), "options.changed", {TwString(pOption->m_Key.c_str()), TwNumber(Next)});
+	}
+	return Owner.m_Active;
+}
+
+struct SImport
+{
+	TChanges m_vOptions;
+	TData m_Private;
+	std::string m_Bindings;
+};
+
+SImport ImportPlan(SInstance &Owner, const TData &Source, const TData &Current, std::string_view FromId)
+{
+	SImport Plan;
+	const SMod::TImportKeys *pKeys = nullptr;
+	if(FromId != Owner.Id())
+	{
+		const auto Mapping = Owner.m_pMod->m_Imports.find(FromId);
+		if(Mapping == Owner.m_pMod->m_Imports.end())
+			return {};
+		pKeys = &Mapping->second;
+	}
+	else
+	{
+		for(const auto &[Key, Value] : Source)
+		{
+			if(Current.contains(Key))
+				continue;
+			if(Key == "tw.bindings")
+				Plan.m_Bindings = CBindingMap::Compatible(Value, Owner.m_pMod->m_vActions);
+			else if(!Key.starts_with("tw."))
+				Plan.m_Private.emplace(Key, Value);
+		}
+	}
+	const auto It = Source.find("tw.options");
+	if(It == Source.end())
+		return Plan;
+	// 老版本存储仅含 key 和整数值。忽略不再声明、超界或尚未获得对应能力的选项。
+	std::map<std::string_view, int> Values;
+	std::string_view Remaining = It->second;
+	while(!Remaining.empty())
+	{
+		const auto Newline = Remaining.find('\n');
+		const auto Line = Remaining.substr(0, Newline);
+		Remaining.remove_prefix(Newline == Remaining.npos ? Remaining.size() : Newline + 1);
+		const auto Separator = Line.find('=');
+		if(Separator == Line.npos || !Separator || Separator > 48)
+			continue;
+		int Value = 0;
+		const auto *pEnd = Line.data() + Line.size();
+		const auto Parsed = std::from_chars(Line.data() + Separator + 1, pEnd, Value);
+		if(Parsed.ec == std::errc{} && Parsed.ptr == pEnd)
+			Values.emplace(Line.substr(0, Separator), Value);
+	}
+	for(auto &Option : Owner.m_vOptions)
+	{
+		std::string_view SourceKey = Option.m_Key;
+		if(pKeys)
+		{
+			const auto Key = pKeys->find(Option.m_Key);
+			if(Key == pKeys->end())
+				continue;
+			SourceKey = Key->second;
+		}
+		const auto Value = Values.find(SourceKey);
+		if(Value != Values.end() && Value->second >= Option.m_Min && Value->second <= Option.m_Max &&
+			Value->second != Option.m_Value && Option.Available(*Owner.m_pMod))
+			Plan.m_vOptions.emplace_back(&Option, Value->second);
+	}
+	return Plan;
 }
 }
 
@@ -34,6 +138,9 @@ struct CPlatform::SImpl
 	bool m_Reload = false;
 	bool m_Refresh = false;
 	bool m_Faults = false;
+	uint64_t m_Generation = 0;
+	std::string m_StorageReload;
+	const CCatalog *m_pRefreshing = nullptr;
 
 	explicit SImpl(std::filesystem::path Root) :
 		m_Root(Root.empty() ? CCatalog::DefaultRoot() : std::move(Root)),
@@ -108,6 +215,7 @@ struct CPlatform::SImpl
 		m_Running = false;
 		m_Reload = false;
 		m_Faults = false;
+		m_StorageReload.clear();
 		m_Errors.clear();
 	}
 
@@ -179,6 +287,7 @@ struct CPlatform::SImpl
 		try { Reason = Load(Instance, Mod); }
 		catch(...) { Reason = "exception in entry point"; }
 		Instance.m_Loading = false;
+		std::string{}.swap(Instance.m_SavedOptions);
 		if(Reason.empty())
 			for(const auto &Id : Mod.m_vRequires)
 				if(!Active(Id))
@@ -201,6 +310,7 @@ struct CPlatform::SImpl
 		if(m_Running || m_Root.empty())
 			return;
 		m_Running = true;
+		++m_Generation;
 		if(!m_Catalog.Refresh())
 		{
 			Log("mods disabled: " + m_Catalog.Error());
@@ -242,6 +352,7 @@ struct CPlatform::SImpl
 
 	void Refresh()
 	{
+		++m_Generation;
 		CCatalog Next(m_Root);
 		if(!Next.Refresh())
 		{
@@ -258,12 +369,15 @@ struct CPlatform::SImpl
 			const auto *pNew = Next.Find(p->Id());
 			const auto &vRequires = p->m_pMod->m_vRequires;
 			p->m_Retained = p->m_Active && (p->m_pMod->m_Id == "luau" ||
-				(pNew && *pNew == *p->m_pMod && std::all_of(vRequires.begin(), vRequires.end(),
+				(pNew && pNew->m_Id != m_StorageReload && *pNew == *p->m_pMod && std::all_of(vRequires.begin(), vRequires.end(),
 					[this](const auto &Id) { return Retained(Id); })));
 		}
 		const auto Map = m_Catalog.Selected("map");
+		m_pRefreshing = &Next;
 		if(m_pfnBefore)
 			m_pfnBefore(m_pUser, Map != Next.Selected("map") || !Retained(Map));
+		m_pRefreshing = nullptr;
+		m_StorageReload.clear();
 		DropUnretained();
 		// 同一份故障代码不因切换无关 Mod 而重试。显式重载、修改、重新启用或依赖变化后允许重试。
 		std::erase_if(m_Errors, [&](const auto &Pair) {
@@ -310,7 +424,7 @@ struct CPlatform::SImpl
 			}
 			Log(Mod.m_Id + " | " + State + " | " + Mod.m_Name);
 		}
-		for(const char *pSlot : {"hud", "scoreboard", "map", "backend"})
+		for(const char *pSlot : {"hud", "scoreboard", "map", "backend", "manager"})
 		{
 			const auto Id = m_Catalog.Selected(pSlot);
 			Log(std::string(pSlot) + " = " + (Id.empty() ? "original" : std::string(Id)));
@@ -339,6 +453,7 @@ void CPlatform::Pump()
 {
 	if(!m_pImpl->m_Running || !m_pImpl->m_Host.Idle())
 		return;
+	m_pImpl->m_Host.NextFrame();
 	if(m_pImpl->m_Reload)
 	{
 		Shutdown();
@@ -352,12 +467,156 @@ void CPlatform::Pump()
 			m_pImpl->Refresh();
 	}
 }
+void CPlatform::Profile(bool Enabled) { m_pImpl->m_Host.Profile(Enabled); }
+void CPlatform::DrawBudget(unsigned Microseconds) { m_pImpl->m_Host.DrawBudget(Microseconds); }
+SModMetrics CPlatform::Metrics(std::string_view Id) const { return m_pImpl->m_Host.Metrics(Id); }
 const CCatalog &CPlatform::Catalog() const { return m_pImpl->m_Catalog; }
+uint64_t CPlatform::Generation() const { return m_pImpl->m_Generation; }
 std::string_view CPlatform::Error(std::string_view Id) const
 {
 	const auto It = m_pImpl->m_Errors.find(Id);
 	return It != m_pImpl->m_Errors.end() ? std::string_view(It->second) : std::string_view{};
 }
+std::span<const SOption> CPlatform::Options(std::string_view Id) const
+{
+	const auto It = m_pImpl->m_Index.find(Id);
+	if(It == m_pImpl->m_Index.end() || !It->second->m_Active)
+		return {};
+	return It->second->m_vOptions;
+}
+
+bool CPlatform::SetOption(std::string_view Id, std::string_view Key, int Value)
+{
+	return !Key.empty() && ApplyOptions(Id, Key, Value);
+}
+
+bool CPlatform::ResetOptions(std::string_view Id)
+{
+	return ApplyOptions(Id, {}, 0);
+}
+
+bool CPlatform::ApplyOptions(std::string_view Id, std::string_view Key, int Value)
+{
+	auto &P = *m_pImpl;
+	if(!P.m_Host.Idle() || P.m_StorageReload == Id || Options(Id).empty())
+		return false;
+	auto &Owner = *P.m_Index.find(Id)->second;
+	TChanges vChanges;
+	bool Found = Key.empty();
+	for(auto &Option : Owner.m_vOptions)
+	{
+		int Next = Option.m_Value;
+		if(Key.empty())
+			Next = Option.m_Default;
+		else if(Option.m_Key == Key)
+		{
+			if(Value < Option.m_Min || Value > Option.m_Max || !Option.Available(*Owner.m_pMod))
+				return false;
+			Found = true;
+			Next = Value;
+		}
+		if(Option.m_Value != Next)
+			vChanges.emplace_back(&Option, Next);
+	}
+	if(!Found || vChanges.empty())
+		return Found;
+
+	// 只允许由宿主菜单提交。一组默认值一次落盘，全部生效后再通知所属实例。
+	if(!P.m_Catalog.Write(Id, "tw.options", PackOptions(Owner, vChanges)))
+		return false;
+	return Publish(*this, Owner, vChanges);
+}
+
+bool CPlatform::ReadSetting(std::string_view Id, std::string_view Key, std::string &Value) const
+{
+	return m_pImpl->m_Catalog.Read(Id, Key, Value);
+}
+
+bool CPlatform::WriteBindings(std::string_view Id, std::string_view Value)
+{
+	auto &P = *m_pImpl;
+	return P.m_Host.Idle() && P.Active(Id) && P.m_Catalog.Write(Id, "tw.bindings", Value);
+}
+
+std::vector<SMigration> CPlatform::Migrations(std::string_view Id) const
+{
+	auto &P = *m_pImpl;
+	std::vector<SMigration> vSources;
+	if(!P.m_Host.Idle() || P.m_Refresh || P.m_Reload || !P.Active(Id))
+		return {};
+	auto &Owner = *P.m_Index.find(Id)->second;
+	CCatalog Current(P.m_Root);
+	const auto *pMod = Current.Refresh() ? Current.Find(Id) : nullptr;
+	TData Destination;
+	if(!pMod || *pMod != *Owner.m_pMod || !Current.LoadStorage(Id, {}, Destination))
+		return {};
+	for(const auto &[FromId, Digest] : Current.History(Id))
+	{
+		TData Source;
+		if(!Current.LoadStorage(Id, Digest, Source, FromId))
+			continue;
+		const auto Plan = ImportPlan(Owner, Source, Destination, FromId);
+		if(!Plan.m_vOptions.empty() || !Plan.m_Private.empty() || !Plan.m_Bindings.empty())
+			vSources.push_back({Digest, Plan.m_vOptions.size(), Plan.m_Private.size(), !Plan.m_Bindings.empty(), FromId});
+	}
+	return vSources;
+}
+
+bool CPlatform::Migrate(std::string_view Id, std::string_view Digest, std::string_view FromDigest, bool Options, bool Private, bool Bindings,
+	std::string_view FromId)
+{
+	auto &P = *m_pImpl;
+	if(FromId.empty())
+		FromId = Id;
+	const bool Merged = FromId != Id;
+	if(!P.m_Host.Idle() || P.m_Refresh || P.m_Reload || !P.Active(Id) || FromDigest.empty() ||
+		(!Options && !Private && !Bindings))
+		return false;
+	if(Merged ? Private || Bindings : FromDigest == Digest)
+		return false;
+	auto &Owner = *P.m_Index.find(Id)->second;
+	CCatalog Current(P.m_Root);
+	const auto *pMod = Current.Refresh() ? Current.Find(Id) : nullptr;
+	if(!pMod || pMod->m_Digest != Digest || *pMod != *Owner.m_pMod)
+		return false;
+	if(Merged)
+	{
+		// 拒绝未声明、已被清理或已不在历史候选中的跨 ID 来源。
+		if(!pMod->m_Imports.contains(FromId))
+			return false;
+		const auto vSources = Current.History(Id);
+		const auto Match = [&](const auto &Source) { return Source.first == FromId && Source.second == FromDigest; };
+		if(std::none_of(vSources.begin(), vSources.end(), Match))
+			return false;
+	}
+	TData Source, Destination;
+	if(!Current.LoadStorage(Id, FromDigest, Source, FromId) || !Current.LoadStorage(Id, Digest, Destination))
+		return false;
+	const auto Plan = ImportPlan(Owner, Source, Destination, FromId);
+	if((Options && Plan.m_vOptions.empty()) || (Private && Plan.m_Private.empty()) || (Bindings && Plan.m_Bindings.empty()))
+		return false;
+	if(Options)
+		Destination["tw.options"] = PackOptions(Owner, Plan.m_vOptions);
+	if(Private)
+		Destination.insert(Plan.m_Private.begin(), Plan.m_Private.end());
+	if(Bindings)
+		Destination["tw.bindings"] = Plan.m_Bindings;
+	// 一次替换目标文件，不改动来源。隐私数据只补空缺键，不能连带导入策略。
+	if(!Current.StoreStorage(Id, Destination))
+		return false;
+	if(Private)
+	{
+		// 旧回调仍可能持有迁移前的私有缓存，不能让它在重建前把缓存写回新文件。
+		// 新实例加载时一起取得刚导入的选项和私有值，使用者跟随依赖顺序重建。
+		P.m_StorageReload = Id;
+		P.m_Refresh = true;
+		return true;
+	}
+	if(Bindings)
+		P.m_Refresh = true;
+	return !Options || Publish(*this, Owner, Plan.m_vOptions);
+}
+
 bool CPlatform::Select(std::string_view Slot, std::string_view Id)
 {
 	if(!m_pImpl->m_Catalog.Select(Slot, Id))
@@ -370,19 +629,57 @@ bool CPlatform::Select(std::string_view Slot, std::string_view Id)
 }
 bool CPlatform::Permission(std::string_view Id, std::string_view Digest, std::string_view Name, bool Grant)
 {
-	auto &P = *m_pImpl;
-	if(!P.m_Running || Digest.empty() || !P.m_Host.Idle())
+	const auto *pMod = m_pImpl->m_Catalog.Find(Id);
+	if(!pMod || std::find(pMod->m_vPermissions.begin(), pMod->m_vPermissions.end(), Name) == pMod->m_vPermissions.end())
 		return false;
-	// 弹窗打开后脚本可能被替换。只向这次审阅的确切内容授权。
-	CCatalog Current(P.m_Root);
-	const auto *pMod = Current.Refresh() ? Current.Find(Id) : nullptr;
-	if(!pMod || pMod->m_Native || pMod->m_Digest != Digest || !Current.Grant(Id, Name, Grant))
+	std::vector<std::string> vGranted;
+	for(const auto &Permission : pMod->m_vPermissions)
+		if(Permission == Name ? Grant : pMod->Allows(Permission))
+			vGranted.push_back(Permission);
+	return Review(Id, Digest, vGranted, false);
+}
+
+bool CPlatform::Review(std::string_view Id, std::string_view Digest, const std::vector<std::string> &vGranted, bool Enable)
+{
+	auto &P = *m_pImpl;
+	if(!P.m_Running || P.m_Refresh || P.m_Reload || !P.m_Host.Idle())
+		return false;
+	if(!P.m_Catalog.Review(Id, Digest, vGranted, Enable))
 	{
-		P.Log("Permission change failed. Reload and check the mod and its requested permissions.");
+		P.Log("Permission change failed: " + P.m_Catalog.Error());
 		return false;
 	}
 	P.m_Refresh = true;
 	return true;
+}
+
+bool CPlatform::ReviewNative(std::string_view Id, std::string_view Digest, bool Trust)
+{
+	auto &P = *m_pImpl;
+	if(!P.m_Running || P.m_Refresh || P.m_Reload || !P.m_Host.Idle())
+		return false;
+	if(!P.m_Catalog.ReviewNative(Id, Digest, Trust))
+	{
+		P.Log("DLL trust change failed: " + P.m_Catalog.Error());
+		return false;
+	}
+	P.m_Refresh = true;
+	return true;
+}
+
+bool CPlatform::RefreshingPermissions(std::string_view Id) const
+{
+	const auto &P = *m_pImpl;
+	if(!P.m_pRefreshing || P.m_StorageReload == Id || !P.Active(Id))
+		return false;
+	const auto *pNext = P.m_pRefreshing->Find(Id);
+	const auto &Current = *P.m_Index.find(Id)->second->m_pMod;
+	// 仅同一脚本内容的可选权限调整可以借用宿主状态，停用、失效、换包和依赖重建都不可继承。
+	return pNext && !pNext->m_Native && pNext->m_Error.empty() && pNext->m_Digest == Current.m_Digest &&
+		pNext->m_Path == Current.m_Path && std::all_of(Current.m_vRequires.begin(), Current.m_vRequires.end(),
+			[&](const auto &Provider) { return P.Retained(Provider); }) &&
+		std::any_of(Current.m_vPermissions.begin(), Current.m_vPermissions.end(),
+			[&](const auto &Name) { return !Current.Required(Name) && pNext->Allows(Name) != Current.Allows(Name); });
 }
 bool CPlatform::Retained(std::string_view Id) const { return (m_pImpl->m_Refresh || m_pImpl->m_Faults) && m_pImpl->Retained(Id); }
 void CPlatform::EmitNew(const char *pName, std::initializer_list<TwValue> Args, void *pInternal)

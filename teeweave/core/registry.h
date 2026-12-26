@@ -1,5 +1,7 @@
 #ifndef TEEWEAVE_CORE_REGISTRY_H
 #define TEEWEAVE_CORE_REGISTRY_H
+#include "metrics.h"
+#include "options.h"
 #include <mods/catalog.h>
 #include <teeweave/sdk.h>
 
@@ -20,6 +22,7 @@ struct SInstance
 	// 实例保留自己的元数据，刷新目录不影响已交给 DLL 的 ID 和服务指针。
 	SMod m_Record;
 	const SMod *m_pMod = &m_Record;
+	SModMetrics m_Metrics;
 	bool m_Retained = false;
 	size_t m_Order = 0;
 	TwApi m_Api{};
@@ -29,6 +32,8 @@ struct SInstance
 	bool m_Active = true;
 	bool m_Loading = true;
 	std::string m_Storage;
+	std::vector<SOption> m_vOptions;
+	std::string m_SavedOptions;
 	std::string m_LoadMessage;
 	std::chrono::steady_clock::time_point m_WriteStart{};
 	unsigned m_Writes = 0;
@@ -79,6 +84,11 @@ class CRegistry
 		SInstance *m_pClient = nullptr;
 	};
 	// 只传递单调编号，释放旧对象后，新对象不会复用它的能力。
+	std::map<std::string, SInstance *, std::less<>> m_Instances;
+	SDrawBudget m_DrawBudget;
+	bool m_Profile = false;
+	SModMetrics m_Summary;
+	uint64_t m_Frames = 0;
 	uintptr_t m_NextId = 0;
 	std::map<uintptr_t, SObject> m_Objects;
 	SObject *Lookup(TwValue Value);
@@ -93,6 +103,7 @@ class CRegistry
 	int Subscribe(SInstance &Mod, const char *pName, TwFn Fn, void *pUser);
 	bool Allowed(const SInstance &Mod, const char *pPermission) const;
 	TwValue Invoke(SListener Listener, const TwCall &Call);
+	void RegisterOptions();
 	void Fail(SInstance &Owner, const std::string &Reason);
 public:
 	using FLog = std::function<void(std::string_view, const char *)>;
@@ -100,6 +111,10 @@ public:
 	FLog m_Log;
 	std::function<void(SInstance &, const std::string &)> m_OnFailure;
 	CRegistry(CCatalog &Catalog, FLog Log);
+	void Profile(bool Enabled);
+	void DrawBudget(unsigned Microseconds);
+	void NextFrame();
+	SModMetrics Metrics(std::string_view Id) const;
 	void Prepare(SInstance &Mod);
 	void Remove(SInstance &Mod);
 	bool Add(const char *pName, const char *pSignature, const char *pPermission, const char *pDoc, SListener Listener, bool Type = false);

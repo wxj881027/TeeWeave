@@ -8,21 +8,27 @@
 
 单独安装 [comet.luau](comet.luau)。进入地图后，星屑会在当前控制的角色身后运动并遇墙反弹。切换角色或跨越较远距离时，脚本在新位置重建粒子。
 
-修改脚本开头的 `COUNT` 可以调整数量，默认为 500，范围为 1 至 682。每个模拟步为每粒子查询三个点，一批最多查询 2048 个点。脚本按 120 Hz 推进粒子，逐帧插值绘制。这个例子只使用点碰撞，适合视觉效果。
+启用后在 **使用与设置** 调整，或执行 `tw_options example.comet`，可调数量、大小、持续时间、散开速度、不透明度与配色。默认 500 颗，范围为 1 至 682。每个模拟步为每粒子查询三个点，一批最多查询 2048 个点。脚本按 120 Hz 推进粒子，逐帧插值绘制。这个例子只使用点碰撞，适合视觉效果。
 
 ## 公开聊天气泡
 
 单独安装 [bubbles.luau](bubbles.luau)。玩家发送公开聊天后，名称牌上方显示该玩家最近一条消息。每条消息默认保留 8 秒，末尾淡出。脚本按 UTF-8 码点截断长消息，切换会话时清空。
 
-脚本只订阅 `chat.message`，不读取私聊、队聊和输入草稿。启用后在管理页点 **选项**，或输入 `tw_options example.bubbles`。选择时长、字号和颜色，预览会立即更新。面板与消息显示都由这一个文件提供。
+脚本只订阅 `chat.message`，不读取私聊、队聊和输入草稿。启用后在 **使用与设置** 点 **打开面板**，或输入 `tw_options example.bubbles`。选择时长、字号和颜色，预览会立即更新。面板与消息显示都由这一个文件提供。
 
 ## 掉水计数和 HUD
 
-一起安装 [freeze_stats.luau](freeze_stats.luau) 和 [freeze_hud.luau](freeze_hud.luau)。前者独立统计主角色和分身，后者在原版 HUD 上显示当前角色的计数。
+一起安装 [freeze_stats.luau](freeze_stats.luau) 和 [freeze_hud.luau](freeze_hud.luau)。前者独立统计主角色和分身，后者在原版 HUD 上显示当前角色的计数。用 `tw_options freeze.hud` 调整字号、位置、背景不透明度和冻结文字颜色。
 
 只有从明确未冻结到明确冻结的状态变化才会计数。初次观察到的冻结、切换控制时已经发生的冻结、快照缺少扩展字段时的状态都不会增加计数。两次观察之间已经结束的短暂冻结可能漏计。断开连接、脚本重载或回放倒退后重新建立基线。
 
 想自行设计样式时，可以只替换显示脚本。保留 `-- requires=freeze.stats` 并调用 `weave.freeze.stats.current()`。返回值前两项分别为累计次数和冻结标记（1 表示冻结，0 表示未冻结）。缺少可靠数据时返回空表。
+
+## 让玩家直接调参数
+
+在脚本顶层声明 `weave.options.slider("size", "字号", 12, 6, 24)` 或 `weave.options.choice("theme", "主题", 1, "深色|浅色")`。返回值是当前保存值或默认值。订阅 `options.changed` 接收参数键和新值，在绘制时使用这些值。面板提供滚动查看和恢复默认值，每个插件最多 128 个标准参数。自绘设置仍可使用 `settings.draw`。
+
+[分步教学和可下载的完整代码](https://wxj881027.github.io/TeeWeave-Docs/options.html) 也收录在附带离线文档的 `SDK/wiki/options.html` 中。
 
 ## 第一个脚本
 
@@ -86,10 +92,13 @@ end)
 
 ### 权限与数据
 
-在文件头加入 `-- permissions=game.input,game.weapon` 只声明需求。玩家还要在管理页逐项授权。脚本可以用 `weave.allowed("game.weapon")` 预检，并在未授权时降级。示例绑定命令为 `bind f8 "+tw_action example.toggle"`。由玩家自己选择键位，避免覆盖已有绑定。
+快捷键优先使用 `-- permissions=game.bind` 和 `-- actions=example.toggle|切换显示`。玩家在「使用与设置」选择空闲键。脚本订阅 `game.binding`，长按状态还要在 `game.binding_lost` 清除。参见[声明用法和动作](../mods/README.md)。
+
+声明额外需求后，玩家启用时会收到权限弹窗。`-- required=` 指定必需项，必须同时列入 `permissions`。可选权限要用 `weave.allowed("game.weapon")` 等方式预检，缺少时保留其他功能。
 
 | 权限 | 允许的操作 |
 | --- | --- |
+| `game.bind` | 接收本插件声明的动作和中断通知 |
 | `game.input` | 读取游戏按键、订阅 `game.action` 和 `game.input`。不提供聊天草稿、密码框或系统键盘 |
 | `game.weapon` | 请求切换当前连接持有的武器，参数为 1 到 5 |
 | `chat.send` | 自动发送公开聊天，拒绝斜杠命令和换行。所有 Mod 共用每秒一条的限制 |
@@ -111,7 +120,7 @@ end)
 
 ### 自定义选项页
 
-在顶层订阅 `settings.draw` 即可获得管理页的 **选项** 入口。鼠标状态只来自被打开的内容区域。`clicked` 表示左键在本帧按下，`held` 表示仍按住。调用其他提供者的绘制服务时也受面板边界裁剪。此处的尺寸由 DDNet 菜单给出，不能假定高度恒为 300。
+在顶层订阅 `settings.draw` 即可获得管理页的 **打开面板** 入口。鼠标状态只来自被打开的内容区域。`clicked` 表示左键在本帧按下，`held` 表示仍按住。调用其他提供者的绘制服务时也受面板边界裁剪。此处的尺寸由 DDNet 菜单给出，不能假定高度恒为 300。
 
 ```luau
 local show = weave.storage.read("show") ~= "off"
@@ -127,4 +136,4 @@ end)
 
 ## 分身小窗
 
-单独安装 [mini_view.luau](mini_view.luau)。右上角显示另一条连接的实体、可见角色与钩索，没有分身时预览当前连接。它使用 `game.snapshot`、`map.tiles`、`draw.viewport` 等通用接口，不切换实际控制对象。画面取自服务器已有快照，范围受服务器下发数据限制，未复制完整场景的所有装饰和特效。
+单独安装 [mini_view.luau](mini_view.luau)。连接分身后，右上角的圆角小窗显示未操控一方的地图、角色、钩索和部分物件。只剩一条连接或角色未出现时隐藏。使用 `tw_options mini.view` 调整大小、倍率、停靠角、边距、圆角和边框细线。脚本调用 `weave.draw.scene`，以另一条连接现有快照里的角色为中心，复用原版地图和角色绘制。小窗不会改变控制权或再次执行其他插件的绘制，也不会补充服务器没有发送的对象。

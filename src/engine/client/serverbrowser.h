@@ -256,6 +256,7 @@ public:
 	// interface functions
 	void Shutdown() override;
 	void Refresh(int Type, bool Force = false) override;
+	IServerBrowserHttp *HttpDirectory() const override { return m_pHttp; }
 	bool IsRefreshing() const override;
 	bool IsGettingServerlist() const override;
 	bool IsServerlistError() const override;

@@ -68,6 +68,7 @@ public:
 	int m_LastIsTextured;
 	vec2 m_LastScreenTL;
 	vec2 m_LastScreenBR;
+	vec4 m_LastViewBasis{1.f, 0.f, 0.f, 1.f};
 };
 
 class CGLSLTextProgram : public CGLSLTWProgram

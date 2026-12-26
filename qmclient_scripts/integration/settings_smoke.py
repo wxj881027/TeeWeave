@@ -21,7 +21,7 @@ def wait_for(condition, description, timeout=5):
         time.sleep(0.025)
 
 
-def open_console(name, timeout=10):
+def open_console(name, timeout=22):
     end = time.monotonic() + timeout
     while True:
         try:
@@ -52,43 +52,105 @@ def install_touch(work, env):
     env["TW_TEST_GESTURES"] = "1"
 
 
+class Gestures:
+    """只操作测试 DLL 所在的客户端。等待上一个动作的帧确认后再继续。"""
+
+    def __init__(self, work, send, log, width=1280, height=720):
+        self.work, self.send, self.log = work, send, log
+        self.width, self.height = width, height
+        self.count = 0
+
+    def capture(self, name):
+        capture(self.work, self.send, self.log, name)
+
+    def __call__(self, name, x=0, y=0, *, text="", end=0, key="", repeat=False, wheel=0):
+        self.count += 1
+        mode = "hold" if repeat else "key" if key else "text" if text else "drag" if end else "wheel" if wheel else "tap"
+        packet = f"{self.count} {mode} {x/self.width} {wheel or y/self.height} {end/self.width} {key or text}\n"
+        step = self.work / "tw-touch.step"
+        temp = self.work / "tw-touch.tmp"
+        temp.write_text(packet, encoding="utf-8")
+        def publish():
+            try:
+                temp.replace(step)
+                return True
+            except PermissionError:
+                return False
+        wait_for(publish, "test gesture file busy")
+        wait_for(lambda: f"TW_TOUCH_DONE {self.count}." in self.log(), f"missing gesture {self.count} {name}")
+        if name:
+            self.capture(name)
+
+    def policy(self):
+        return (self.work / "TeeWeave/policy/mods.ini").read_text(encoding="utf-8")
+
+    def storage(self, mod, digest="*"):
+        matches = list((self.work / "TeeWeave/storage").glob(f"mod-{mod}-{digest}.dat"))
+        if len(matches) != 1:
+            raise RuntimeError(f"expected one settings file for {mod}, found {len(matches)}")
+        return {k: bytes.fromhex(v).decode() for k, v in
+                (line.split("=", 1) for line in matches[0].read_text().splitlines())}
+
+    def options(self, mod, digest="*"):
+        return dict(row.split("=", 1) for row in self.storage(mod, digest)["tw.options"].splitlines())
+
+
 def verify_touch(work, send, log):
-    def step(name, screenshot=None):
-        wait_for(lambda: "TW_TOUCH_" + name in log(), "missing touch step " + name)
-        if screenshot:
-            capture(work, send, log, screenshot)
-
-    def policy():
-        return (work / "TeeWeave/policy/mods.ini").read_text(encoding="utf-8")
-
-    step("ENABLED", "enabled")
-    if "TW_INPUT_DENIED" not in log() or "TW_INPUT_ALLOWED" in log():
-        raise RuntimeError("enabling a mod must not grant a permission")
-    step("REVIEW", "permission")
-    step("CANCEL", "cancelled")
-    if "grant:demo.camera" in policy() or "TW_INPUT_ALLOWED" in log():
-        raise RuntimeError("cancelled prompt changed permissions")
-    step("REPEAT")
-    step("ACCEPT", "granted")
+    g = Gestures(work, send, log)
+    g("permission", 1020, 158)
+    if "demo.camera" in g.policy() or "TW_INPUT_" in log():
+        raise RuntimeError("opening consent must not start a disabled script")
+    g("cancelled", 659, 567)
+    if "demo.camera" in g.policy() or "TW_INPUT_" in log():
+        raise RuntimeError("cancelled prompt changed state")
+    # 两项可选权限均保持关闭，启动不需要额外能力的部分。
+    g("", 1022, 158)
+    g("enabled", 838, 566)
+    if "TW_INPUT_DENIED" not in log() or "TW_INPUT_ALLOWED" in log() or "grant:demo.camera" in g.policy():
+        raise RuntimeError("optional permission was granted implicitly")
+    g("", 748, 245)
+    g("access", 974, 300)
+    g("", 880, 289)
+    g("granted", 832, 564)
     digest = hashlib.sha256((work / "TeeWeave/mods/camera.luau").read_bytes()).hexdigest()
-    if f"grant:demo.camera:game.input={digest}" not in policy() or "TW_INPUT_ALLOWED" not in log():
+    if f"grant:demo.camera:game.input={digest}" not in g.policy() or "TW_INPUT_ALLOWED" not in log():
         raise RuntimeError("button did not grant input to the selected script")
-    step("REVOKE", "revoked")
-    if "grant:demo.camera" in policy() or log().count("TW_INPUT_DENIED") != 2:
+    g("", 982, 298)
+    g("", 876, 291)
+    g("revoked", 828, 565)
+    if "grant:demo.camera" in g.policy() or log().count("TW_INPUT_DENIED") != 2:
         raise RuntimeError("revocation did not restart the script without permission")
-    step("BUBBLES")
-    step("OPTIONS", "options")
-    step("DURATION", "short")
-    files = list((work / "TeeWeave/storage").glob("mod-example.bubbles-*.dat"))
-    saved = dict(line.split("=", 1) for line in files[0].read_text().splitlines()) if len(files) == 1 else {}
-    if bytes.fromhex(saved.get("duration", "")) != b"2":
+    g("bubbles", 180, 322)
+    g("", 1014, 157)
+    g("options", 994, 381)
+    g("short", 326, 338)
+    if g.storage("example.bubbles").get("duration") != "2":
         raise RuntimeError("bubble option was not saved as 2 seconds")
-    step("DISABLE", "disabled")
-    if "enabled:example.bubbles=0" not in policy() or "callback failed" in log():
+    g("", 1017, 81)
+    g("disabled", 1010, 155)
+    if "enabled:example.bubbles=0" not in g.policy() or "callback failed" in log():
         raise RuntimeError("could not disable bubbles after returning")
 
 
-def settings(build, driver, english=False, touch=False):
+def verify_parameters(work, send, log):
+    g = Gestures(work, send, log)
+
+    def check(label, x, y, key, expected, end=0):
+        g(label, x, y, end=end)
+        values = g.options("mini.view")
+        if not expected(int(values[key])):
+            raise RuntimeError(f"{label} failed, got {values}")
+        return values
+
+    check("larger", 1047, 422, "size", lambda x: x == 101)
+    check("dock", 1047, 513, "corner", lambda x: x == 2)
+    check("margin", 755, 556, "gap_x", lambda x: 150 <= x <= 265, 905)
+    final = check("reset", 995, 378, "gap_x", lambda x: x == 16)
+    if final["size"] != "100" or final["corner"] != "1" or "callback failed" in log():
+        raise RuntimeError("parameter reset did not restore all changed values")
+
+
+def settings(build, driver, english=False, touch=False, parameters=False):
     root = Path(tempfile.mkdtemp(dir=ROOT / "tmp", prefix="settings-"))
     work = root / driver
     print("Settings:", work, flush=True)
@@ -99,7 +161,8 @@ def settings(build, driver, english=False, touch=False):
         mods = work / "TeeWeave/mods"
         mods.mkdir(parents=True)
         for src in (ROOT / "teeweave/examples").glob("*.luau"):
-            (mods / src.name).write_bytes(b"-- default=0\n" + src.read_bytes())
+            enabled = int(parameters and src.name == "mini_view.luau")
+            (mods / src.name).write_bytes(f"-- default={enabled}\n".encode() + src.read_bytes())
         (mods / "camera.luau").write_text(
             "-- id=demo.camera\n-- name=Camera controls\n-- permissions=game.input,game.weapon\n-- default=0\n",
             encoding="utf-8")
@@ -110,6 +173,8 @@ def settings(build, driver, english=False, touch=False):
             with (mods / "camera.luau").open("a", encoding="utf-8") as camera:
                 camera.write('assert(not weave.allowed("game.weapon"))\n')
                 camera.write('print(if weave.allowed("game.input") then "TW_INPUT_ALLOWED" else "TW_INPUT_DENIED")\n')
+            install_touch(work, env)
+        if parameters:
             install_touch(work, env)
         logfile = work / "save/client.log"
 
@@ -125,7 +190,7 @@ def settings(build, driver, english=False, touch=False):
             "br_indicate_finished 0", "player_name TeeWeaveSmoke", f"gfx_backend {driver}",
             f"gfx_gl_major {version}", f"gfx_gl_minor {version}", f"cl_input_fifo {pipe}",
             *([] if english else ["cl_languagefile languages/simplified_chinese.txt"]),
-            "tw_settings", "tw_api", "benchmark_quit 12 frames.log",
+            "tw_options mini.view" if parameters else "tw_settings", "tw_api", "benchmark_quit 23 frames.log",
         ], env)
         with open_console(pipe) as console:
             def send(command):
@@ -136,10 +201,20 @@ def settings(build, driver, english=False, touch=False):
             types = (work / "TeeWeave/weave.d.luau").read_text(encoding="utf-8")
             if "game.map_ready" not in api or "storage.write" not in types or "freeze.stats.current" in types:
                 raise RuntimeError("unexpected builtin registry")
+            if parameters:
+                try:
+                    verify_parameters(work, send, log)
+                finally:
+                    send("quit")
+                    process.result(timeout=15)
+                print("PASS options", driver, "button, choice, slider drag, saved values and reset")
+                return
             if touch:
-                verify_touch(work, send, log)
-                send("quit")
-                process.result(timeout=15)
+                try:
+                    verify_touch(work, send, log)
+                finally:
+                    send("quit")
+                    process.result(timeout=15)
                 print("PASS touch", driver, "enabled, cancelled, granted, revoked, saved options and disabled")
                 return
 
@@ -194,7 +269,9 @@ if __name__ == "__main__":
     parser.add_argument("--build", type=Path, default=ROOT / "build")
     parser.add_argument("--driver", choices=["OpenGL", "Vulkan"], default="OpenGL")
     parser.add_argument("--english", action="store_true")
-    parser.add_argument("--touch", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--touch", action="store_true")
+    mode.add_argument("--parameters", action="store_true")
     args = parser.parse_args()
     (ROOT / "tmp").mkdir(exist_ok=True)
-    settings(args.build.resolve(), args.driver, args.english, args.touch)
+    settings(args.build.resolve(), args.driver, args.english, args.touch, args.parameters)

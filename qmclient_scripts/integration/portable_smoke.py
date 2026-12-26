@@ -10,11 +10,12 @@ import tempfile
 from client_smoke import DRIVERS, ROOT, prepare, run_client
 
 
-def verify(package, driver):
+def verify(package, driver, collection=False):
     tmp = ROOT / "tmp"
     if tmp not in package.parents or tmp.resolve().parent != ROOT:
         raise ValueError("仅接受 tmp/ 下本次构建生成的便携目录")
-    if any((package / "save").iterdir()) or set(p.name for p in (package / "TeeWeave").iterdir()) != {"mods"}:
+    known = {"mods", "plugin-guides"} if collection else {"mods"}
+    if any((package / "save").iterdir()) or set(p.name for p in (package / "TeeWeave").iterdir()) != known:
         raise ValueError("便携包包含存档、授权或额外运行数据")
     build_id = (package / "SDK/build-id.txt").read_text().strip()
     work = Path(tempfile.mkdtemp(dir=tmp, prefix="portable-")) / "便携 测试"
@@ -47,7 +48,28 @@ def verify(package, driver):
             return log
 
         listing = ctl("list")
-        if listing.count("  luau  disabled  ") != 5 or "DLL" in listing:
+        center = work / "TeeWeave/mods/mod_center.luau"
+        if center.is_file():
+            if center.read_bytes() != (ROOT / "teeweave/plugins/mod_center.luau").read_bytes():
+                raise RuntimeError("插件中心与独立包内容不符")
+            if "mod.center  luau  disabled  " not in listing:
+                raise RuntimeError("插件中心必须由玩家自行开启")
+        expected = 5 + int(center.is_file())
+        if collection:
+            scripts = list((ROOT / "teeweave/plugins/collection").glob("*/*.luau"))
+            scripts.append(ROOT / "teeweave/plugins/practice_feedback.luau")
+            for path in scripts:
+                key = path.read_text(encoding="utf-8").splitlines()[0].removeprefix("-- id=")
+                filename = path.name if key == "example.practice-feedback" else key + ".luau"
+                if (work / "TeeWeave/mods" / filename).read_bytes() != path.read_bytes():
+                    raise RuntimeError(f"{key} 与发行脚本不一致")
+                if f"{key}  luau  disabled  " not in listing or not (work / f"TeeWeave/plugin-guides/{key}.md").is_file():
+                    raise RuntimeError(f"{key} 未关闭或缺少对应指南")
+            expected += len(scripts)
+            if build_id not in (work / "TeeWeave/plugin-guides/index.html").read_text(encoding="utf-8"):
+                raise RuntimeError("离线插件目录构建号错误")
+            print("Installed", expected, "scripts and documentation")
+        if listing.count("  luau  disabled  ") != expected or "DLL" in listing:
             raise RuntimeError(listing)
         # 空目录可能被解压工具跳过，保留副本以确认程序能自行创建 save。
         (work / "save").rename(work / "empty-save")
@@ -91,5 +113,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("--driver", choices=DRIVERS, default="OpenGL")
+    parser.add_argument("--collection", action="store_true", help="检查预装了玩家插件和配套指南的便携包")
     options = parser.parse_args()
-    verify(options.package.resolve(), options.driver)
+    verify(options.package.resolve(), options.driver, options.collection)

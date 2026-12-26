@@ -243,6 +243,7 @@ protected:
 	int m_ScreenWidth;
 	int m_ScreenHeight;
 	int m_ViewportX = 0;
+	float m_WorldAspect = 0.f;
 	int m_DrawableWidth;
 	int m_DrawableHeight;
 	int m_ScreenRefreshRate;
@@ -277,7 +278,14 @@ public:
 	int ScreenWidth() const { return m_ScreenWidth; }
 	int ScreenHeight() const { return m_ScreenHeight; }
 	vec2 ScreenSize() const { return vec2(m_ScreenWidth, m_ScreenHeight); }
-	float ScreenAspect() const { return (float)ScreenWidth() / (float)ScreenHeight(); }
+	// 只在主世界组件的绘制范围内暂借宽高比。像素尺寸、窗口和 HUD 保持原值。
+	float ScreenAspect() const { return m_WorldAspect > 0.f ? m_WorldAspect : (float)ScreenWidth() / (float)ScreenHeight(); }
+	float SetWorldAspect(float Aspect)
+	{
+		const float Previous = m_WorldAspect;
+		m_WorldAspect = Aspect;
+		return Previous;
+	}
 	float ScreenHiDPIScale() const { return m_ScreenHiDPIScale; }
 	int WindowWidth() const { return m_ScreenWidth / m_ScreenHiDPIScale; }
 	int WindowHeight() const { return m_ScreenHeight / m_ScreenHiDPIScale; }
@@ -304,6 +312,33 @@ public:
 	virtual void ResizeToScreen() = 0;
 	virtual void GotResized(int w, int h, int RefreshRate) = 0;
 	virtual void UpdateViewport(int X, int Y, int W, int H, bool ByResize) = 0;
+	// 局部视口沿用当前帧的命令队列。投影、图层裁剪和像素对齐都使用局部像素尺寸。
+	class CScopedViewport
+	{
+		IGraphics &m_Graphics;
+		CScreenRect m_Screen;
+		int m_Width, m_Height;
+
+	public:
+		CScopedViewport(IGraphics &Graphics, int X, int Y, int W, int H) :
+			m_Graphics(Graphics), m_Screen(Graphics.GetScreen()), m_Width(Graphics.ScreenWidth()), m_Height(Graphics.ScreenHeight())
+		{
+			Graphics.ClipDisable();
+			Graphics.UpdateViewport(Graphics.ViewportX() + X, Y, W, H, false);
+			Graphics.m_ScreenWidth = W;
+			Graphics.m_ScreenHeight = H;
+		}
+		CScopedViewport(const CScopedViewport &) = delete;
+		CScopedViewport &operator=(const CScopedViewport &) = delete;
+		~CScopedViewport()
+		{
+			m_Graphics.ClipDisable();
+			m_Graphics.m_ScreenWidth = m_Width;
+			m_Graphics.m_ScreenHeight = m_Height;
+			m_Graphics.UpdateViewport(m_Graphics.ViewportX(), 0, m_Width, m_Height, false);
+			m_Graphics.MapScreen(m_Screen);
+		}
+	};
 	virtual bool IsScreenKeyboardShown() = 0;
 
 	/**
@@ -339,6 +374,8 @@ public:
 	// 扩展只能在完整的绘制批次之间插入。实现不具备状态隔离能力时跳过该阶段。
 	virtual bool BeginExtensionDraw() { return false; }
 	virtual void EndExtensionDraw() {}
+	// 在屏幕映射后变换归一化坐标，按屏幕向下为正的行序传入。
+	virtual void SetViewBasis(vec4 Basis) = 0;
 
 	// TODO: These should perhaps not be virtuals
 	virtual void BlendNone() = 0;

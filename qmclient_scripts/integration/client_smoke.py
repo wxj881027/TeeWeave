@@ -44,7 +44,7 @@ class ProcessInfo(ctypes.Structure):
     ]
 
 
-def run_client(work, commands, env, *, cwd=None):
+def run_client(work, commands, env, *, cwd=None, timeout=30):
     # SDL 会主动显示窗口。把窗口建在未切换到前台的桌面，避免抢走玩家焦点。
     user = ctypes.WinDLL("user32", use_last_error=True)
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -79,8 +79,8 @@ def run_client(work, commands, env, *, cwd=None):
             raise ctypes.WinError(ctypes.get_last_error())
         kernel.CloseHandle(info.thread)
         try:
-            if kernel.WaitForSingleObject(info.process, 30000) != 0:
-                raise TimeoutError("客户端未在 30 秒内正常退出")
+            if kernel.WaitForSingleObject(info.process, int(timeout * 1000)) != 0:
+                raise TimeoutError(f"客户端未在 {timeout} 秒内正常退出")
         except BaseException:
             # 只结束本次创建的子进程，不按可执行文件名或 PID 查找其他实例。
             kernel.TerminateProcess(info.process, 1)

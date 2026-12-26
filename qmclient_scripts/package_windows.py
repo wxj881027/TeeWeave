@@ -58,9 +58,12 @@ def zip_folder(folder, dest):
     print(dest, sha256(dest.read_bytes()).hexdigest(), flush=True)
 
 
-def package(build, api, out, archive, sdk_archive):
+def package(build, api, out, archive, sdk_archive, wiki=False, center=False, collection=False):
     if ROOT not in build.parents or ROOT not in api.parents or build in out.parents:
         raise ValueError("构建与 API 必须来自工作区，输出目录不能位于构建目录内")
+    if wiki:
+        # 在生成包目录前检查可选依赖。站点由同一组受控的教程和样例生成。
+        from wiki.build import build_site
     zipped = out.with_name(out.name + ".zip")
     sdk_zipped = out.with_name(out.name + "-SDK.zip")
     if out.exists() or (archive and zipped.exists()) or (sdk_archive and sdk_zipped.exists()):
@@ -115,6 +118,8 @@ def package(build, api, out, archive, sdk_archive):
         for src in [*(TW / folder).glob("*.cpp"), TW / folder / "CMakeLists.txt", TW / folder / "manifest.ini"]:
             copy(src, sdk / folder / src.name)
         copy(build / "teeweave" / folder / dll, sdk / folder / dll)
+    if wiki:
+        build_site(sdk / "wiki")
     mods = out / "TeeWeave/mods"
     mods.mkdir(parents=True)
     for src in sorted((TW / "examples").glob("*.luau")):
@@ -123,6 +128,25 @@ def package(build, api, out, archive, sdk_archive):
             raise ValueError(f"示例已经有默认开关 {src}")
         copy(src, sdk / "examples" / src.name)
         (mods / src.name).write_text("-- default=0\n" + source, encoding="utf-8", newline="\n")
+
+    if center:
+        if "manager.replace" not in docs:
+            raise ValueError("API 导出文件不含管理页支持")
+        copy(TW / "plugins/mod_center.luau", mods / "mod_center.luau")
+
+    if collection:
+        from package_collection import collect, optional_scripts, player_bundle, publish_files
+        payload, _ = player_bundle(collect(), build_id, {})
+        publish_files(out, payload)
+        for fields, _, files in optional_scripts(build_id):
+            if fields["id"] == "mod.center" and not center:
+                continue
+            for name, raw in files.items():
+                target = out / "TeeWeave" / name
+                if not target.exists():
+                    publish_files(out / "TeeWeave", {name: raw})
+                elif target.read_bytes() != raw:
+                    raise ValueError(f"便携包和独立安装包不一致 {name}")
 
     # 包内没有预授权、玩家配置、脚本私有数据或后端测试 DLL。
     if (out / "TeeWeave/policy").exists() or any((out / "save").iterdir()):
@@ -141,5 +165,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--zip", action="store_true")
     parser.add_argument("--sdk-zip", action="store_true", help="另行生成只含 SDK 的压缩包")
+    parser.add_argument("--wiki", action="store_true", help="在 SDK 中附带可离线阅读的中文文档和教学示例")
+    parser.add_argument("--center", action="store_true", help="附带默认禁用、未授权的独立插件中心")
+    parser.add_argument("--collection", action="store_true", help="预装默认关闭的玩家插件、练习示例和离线插件目录")
     options = parser.parse_args()
-    package(options.build.resolve(), options.api.resolve(), options.output.resolve(), options.zip, options.sdk_zip)
+    package(options.build.resolve(), options.api.resolve(), options.output.resolve(), options.zip, options.sdk_zip, options.wiki, options.center, options.collection)

@@ -4,12 +4,15 @@ TeeWeave 是基于 [DDNet 20.3](https://github.com/ddnet/ddnet/tree/fbe42487e32f
 
 当前为 `0.1.0-dev` 开发预览。官方协议版本沿用 DDNet，公开 SDK 的 ABI 为 `1.0`。本仓库保留上游授权与资源署名，客户端关闭上游自动更新与文件关联注册。
 
+[玩家插件下载与说明](https://github.com/wxj881027/TeeWeave-Mods) · [如何安装、绑定与升级](docs/规格/客户端插件.md) · [仓库 Wiki](docs/wiki/README.md) · [从零写第一个插件](docs/wiki/first-mod.md) · [中文文档站](https://wxj881027.github.io/TeeWeave-Docs/)
+
 ## 先试一个 Mod
 
 1. 在可写目录解压 Windows 包，运行 `TeeWeave.exe`。打开设置中的 **TeeWeave**，也可以按 F1 输入 `tw_settings`。
-2. 五份示例均默认关闭。启用 **公开聊天气泡**，点 **选项** 调整样式。进入地图发送一句公开聊天即可看到效果。
-3. 点 **打开目录**，把自己的 `.luau` 放在 `TeeWeave/mods/`，点 **刷新目录**。修改或移走脚本后重复这个操作。F1 输入 `tw_list` 可以查看状态。
-4. 初次尝试原生扩展请先阅读[信任与权限](teeweave/mods/README.md)。DLL 能以当前用户的权限运行，玩家必须单独核对并信任。示例 DLL 仅放在便携包的 `SDK/` 中。
+2. 点 **打开目录**，将下载的 `.luau` 放进 `TeeWeave/mods/`，点 **刷新**。玩家总包含玩法工具、几何辅助和世界特效。插件中心、分身小窗等可选脚本单独提供，同一 ID 只留一份。
+3. **Ctrl+F** 搜名称、ID、参数或旧配置。例如输入 `qm_repeat`，可先看双击复读的用途、按键和可调项。点 **启用** 后核对弹窗中的按键与公开聊天权限，取消会保留原状态。
+4. 在 **使用与设置** 给「双击复读」绑定空闲键。收到他人的公开聊天后，默认一秒内按下、松开、再按下。也可以搜索无需额外授权的 `qm.geometry`，在地图里分别试碰撞圈、弹道和爆炸范围。
+5. 在 **权限与数据** 调整授权，或选择导入兼容的旧设置。原生 DLL 能以当前用户权限运行，必须单独核对来源和摘要后决定是否信任。请先读[信任与权限](teeweave/mods/README.md)。
 
 | 目标 | 入口 |
 | --- | --- |
@@ -19,7 +22,7 @@ TeeWeave 是基于 [DDNet 20.3](https://github.com/ddnet/ddnet/tree/fbe42487e32f
 | 编译、测试与打包 | [Windows 开发指南](docs/规格/Windows开发.md) |
 | 维护宿主与跟进上游 | [架构和边界](docs/规格/TeeWeave.md) · [Windows 验证记录](docs/归档/Windows验证.md) |
 
-如果只编译公开 SDK 示例，解压 `TeeWeave-Windows-x64-SDK.zip` 即可，参见包内 `SDK/README.md`。使用构建专属 C++ 对象还需要目标客户端的源码与生成头文件。
+如果只编译公开 SDK 示例，解压随版本提供的 `-SDK.zip` 即可，参见包内 `SDK/README.md`。使用构建专属 C++ 对象还需要目标客户端的源码与生成头文件。
 
 ## 从源码构建
 

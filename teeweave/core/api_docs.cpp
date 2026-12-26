@@ -25,7 +25,8 @@ struct SNamespace
 			const auto Part = Name.substr(0, Dot);
 			// 与运行时一致，保留已占用的入口；冲突的函数仍可通过 weave.call 调用。
 			if(pParent == this && (Part == "on" || Part == "provide" || Part == "event" ||
-				Part == "emit" || Part == "call" || Part == "id" || Part == "allowed" || Part == "log"))
+				Part == "emit" || Part == "call" || Part == "id" || Part == "allowed" || Part == "log" ||
+				Part == "player" || Part == "players" || Part == "localPlayer"))
 				return;
 			pParent = &pParent->m_Children[Part];
 			if(Dot == Name.npos)
@@ -175,6 +176,10 @@ std::string LuauTypes(const CRegistry &Registry)
 	}
 	Out << R"(declare weave: {
 	id: string,
+	--- Visible player snapshots. Absent players return nil. Use world.actors for packed data.
+	player: (id: number) -> {id: number, position: {x: number, y: number}, velocity: {x: number, y: number}, angle: number, direction: number, weapon: number, attackTick: number, jumped: number, hookState: number, hookEnd: {x: number, y: number}, hookedId: number, team: number, freezeEnd: number, flags: number, freezeStart: number, frozen: boolean, deepFrozen: boolean, liveFrozen: boolean, solo: boolean}?,
+	localPlayer: () -> {id: number, position: {x: number, y: number}, velocity: {x: number, y: number}, angle: number, direction: number, weapon: number, attackTick: number, jumped: number, hookState: number, hookEnd: {x: number, y: number}, hookedId: number, team: number, freezeEnd: number, flags: number, freezeStart: number, frozen: boolean, deepFrozen: boolean, liveFrozen: boolean, solo: boolean}?,
+	players: () -> {{id: number, position: {x: number, y: number}, velocity: {x: number, y: number}, angle: number, direction: number, weapon: number, attackTick: number, jumped: number, hookState: number, hookEnd: {x: number, y: number}, hookedId: number, team: number, freezeEnd: number, flags: number, freezeStart: number, frozen: boolean, deepFrozen: boolean, liveFrozen: boolean, solo: boolean}},
 	allowed: (permission: string) -> boolean,
 	log: (...any) -> (),
 	provide: (name: string, signature: string, callback: (...any) -> ...any, doc: string?, permission: string?) -> (),

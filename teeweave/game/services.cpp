@@ -39,6 +39,8 @@ void CBridge::RegisterGame()
 	m_Platform.Event("frame", "number", "", "Animation delta seconds, including playback speed. Not a drawing event.");
 	m_Platform.Event("tick", "number,bool", "", "Accepted snapshot tick and whether dummy control switched.");
 	m_Platform.Event("game.input", "number,bool,string", "game.input", "Game key code, pressed and name; no text fields or repeated keys.");
+	m_Platform.Event("game.binding", "string,bool", "game.bind", "A declared action owned by this mod. Name, down. Repeated keydown events are suppressed.");
+	m_Platform.Event("game.binding_lost", "", "game.bind", "Clear held actions on blur or when gameplay input stops.");
 	m_Platform.Event("game.action", "string,bool", "game.input", "Name and press/release from a player binding such as bind f8 \"+tw_action example.toggle\".");
 	m_Platform.Event("chat.message", "number,string", "", "Accepted public player chat: player ID and text, including repeats.");
 	m_Platform.Event("chat.team", "number,string", "chat.team", "Accepted team chat: player ID and text.");
@@ -202,12 +204,7 @@ void CBridge::RegisterGame()
 		if(!str_utf8_check(aMessage) || std::strlen(aMessage) != Arg.size || std::strpbrk(aMessage, "\r\n"))
 			return TwBool(false);
 		const char *pText = str_utf8_skip_whitespaces(aMessage);
-		const int64_t Now = time_get();
-		if(!*pText || *pText == '/' || (Self.m_LastMessage != 0 && Now - Self.m_LastMessage < time_freq()))
-			return TwBool(false);
-		Self.m_LastMessage = Now;
-		Self.m_Game.m_Chat.SendChat(0, pText);
-		return TwBool(true);
+		return TwBool(*pText && *pText != '/' && Self.SendAction(g_Config.m_ClDummy, pText));
 	}, this);
 
 	m_Platform.Register("config.get", "string->number", "", "Read a supported visual cl_* setting.", [](void *pUser, const TwCall *pCall) {

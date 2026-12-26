@@ -64,9 +64,43 @@ qmclient_scripts\cmake-windows.cmd -S qmclient_scripts/integration/touch -B tmp/
 qmclient_scripts\cmake-windows.cmd --build tmp/tw-touch
 python -B qmclient_scripts/integration/settings_smoke.py --touch --driver Vulkan
 python -B qmclient_scripts/integration/settings_smoke.py --touch --driver OpenGL --english
+python -B qmclient_scripts/integration/settings_smoke.py --parameters --driver Vulkan
 ```
 
 `--touch` 固定使用 1280 × 720 的开发实例，将触控事件送入该实例的 SDL 队列。先启用临时脚本，检查取消、仅授权一项与撤销后的脚本权限，再在列表中选择聊天气泡，启用并打开脚本选项，修改时长，返回并禁用。通过脚本运行日志、实际授权记录和私有存储检查结果。布局变化后需要同步核对测试坐标。
+
+`--parameters` 验证分身小窗的增量按钮、停靠选择、拖动滑块和恢复默认，核对写入值与回调错误。触控步骤间保持客户端运行，避免同时编译导致设置回调超时。
+
+## 分身视角和文档示例
+
+`scene_smoke.py` 在独立桌面启动本地服务器和 1920 × 1080 客户端，检查未连接、连接、拉开距离、切换控制和断开。对照切换前后主身的红帽位置，检查主画面和小窗跟随不同的角色。测试专用原生插件仅在显式设置 `TW_TEST_SCENE` 的实例中触发移动。
+
+`tutorial_smoke.py` 从 Wiki Markdown 提取脚本。客户端在临时目录内加载并刷新 13 份示例，核对速度表的文字颜色、关闭与恢复、依赖服务、替换回退和参数页。`native_tutorial_smoke.py` 用独立 SDK 按教学文件构建并在测试副本中信任这一个 DLL，核对 Luau 获取的计算结果和导出。
+
+```bat
+python -B qmclient_scripts/integration/scene_smoke.py --driver OpenGL
+python -B qmclient_scripts/integration/scene_smoke.py --driver Vulkan
+python -B qmclient_scripts/integration/tutorial_smoke.py --driver Vulkan
+python -B qmclient_scripts/integration/native_tutorial_smoke.py --sdk tmp/zip-check/SDK
+```
+
+## 生成中文文档站
+
+[中文 Wiki](../wiki/README.md) 是内容源。`qmclient_scripts/wiki/build.py` 只生成清单中的页面、带教学标记的代码块、指定游戏截图和本地静态资源，不复制仓库或构建目录。先检查图片、教学文件和页面文本，再用独立公开文档仓库的 `gh-pages` 分支根目录发布。保留 `.nojekyll` 和该分支。在线版与离线版使用相同生成过程。
+
+下面以 CMD 为例。输出目录需为空。只生成文档或随包附带文档时，不需要 Playwright。浏览器测试需要本地 Chrome，可用 `--chrome` 指定安装路径。
+
+```bat
+python -m pip install --target tmp/wiki-tools -r qmclient_scripts/wiki/requirements.txt
+set "PYTHONPATH=%CD%\tmp\wiki-tools"
+python -B qmclient_scripts/wiki/build.py tmp/wiki-site
+python -m pip install --target tmp/wiki-browser playwright==1.56.0
+set "PYTHONPATH=%CD%\tmp\wiki-browser;%PYTHONPATH%"
+python -B qmclient_scripts/integration/wiki_smoke.py tmp/wiki-site
+python -B qmclient_scripts/integration/tutorial_smoke.py --driver OpenGL --generated tmp/wiki-XXXXXXXX/my_speed.luau
+```
+
+最后一行将 `wiki-XXXXXXXX` 换成浏览器测试打印的目录。配置器在离线浏览器里选取琥珀色、字号 18、左边距 68、顶部 105、背景不透明度 52%，并下载脚本。客户端据此检查新位置的文字颜色及禁用和重新启用后的画面。
 
 ## 性能复测
 
@@ -75,6 +109,7 @@ python -B qmclient_scripts/integration/frame_times.py --rounds 3 --seconds 6
 python -B qmclient_scripts/integration/frame_times.py --tiles --rounds 3 --seconds 6
 python -B qmclient_scripts/integration/frame_times.py --cap 1000 --rounds 3 --seconds 6
 python -B qmclient_scripts/integration/frame_times.py --render-cap 1000 --rounds 3 --seconds 6
+python -B qmclient_scripts/integration/frame_times.py --installed --warmup 8 --render-cap 1000 --rounds 3 --seconds 6
 ```
 
 第一条比较空载、十个空回调脚本及五个参考 Mod。第二条比较同一地图样式逐帧提交与静态几何缓存。第三条把前台与后台客户端的帧率上限设为 1000，也可指定 500。窗口失焦时，DDNet 的休眠可能让实际帧率低于设定值。第四条只用 `gfx_refresh_rate` 限制渲染帧率，可改用 `--render-cap 500`。它不限制主循环，适合在独立桌面观察高帧率下的帧间隔。产物保留在打印的临时目录，`results.json` 包含各次帧数、均值、分位数、超过 2 ms 的帧占比和 FPS。不要在后台编译时采集数据。
@@ -92,7 +127,19 @@ python -B qmclient_scripts/integration/portable_smoke.py tmp/TeeWeave-Windows-x6
 python -B qmclient_scripts/integration/portable_smoke.py tmp/TeeWeave-Windows-x64 --driver Vulkan
 ```
 
+要让完整包和独立 SDK 都包含离线文档，先按上面的文档站步骤安装 Python 依赖，保持 `PYTHONPATH` 有效，在打包命令末尾添加 `--wiki`。完成后用浏览器打开 `SDK/wiki/index.html`。不带该参数时，打包器不需要 Markdown 或 Pygments。
+
 打包器检查客户端、生成头文件和 API 的内部构建号，收集运行库、数据、许可、开发头文件、示例及生成的类型声明。`--zip` 生成完整便携包，`--sdk-zip` 另生成 `TeeWeave-Windows-x64-SDK.zip`。压缩后逐项校验并报告 SHA-256。用 `tw_api_tests` 检查包内实际生成的 Luau 类型声明语法。验证脚本再次复制便携包的运行文件，首次启动校对脚本开关与导出文件，第二次启动加载无清单的中文文件名脚本，第三次从另一个有自己配置和数据的临时目录启动。测试会检查空的 `save/` 缺失时能否重建，以及启动时是否误读或改写了工作目录的配置。便携包不含授权记录、玩家数据、后端测试 DLL 或服务端。安装位置需要允许写入 `save/` 和 `TeeWeave/`。
+
+如需包含玩家插件的便携体验包，给上面的打包命令追加 `--collection --center --wiki`。这会预装玩家插件、插件中心和选装示例，全部关闭。验证这一版时给 `portable_smoke.py` 追加 `--collection`，检查默认开关、脚本内容与配套指南。独立包和总包从同一份源码生成，操作见[客户端插件](客户端插件.md)。
+
+在已经构建的测试客户端和触控测试扩展上，运行以下脚本可分别检查搜索和确认、设置迁移及 DLL 信任、双击按键和回环服消息。统一使用临时副本和隔离桌面。
+
+```bat
+python -B qmclient_scripts/integration/browser_smoke.py --driver Vulkan
+python -B qmclient_scripts/integration/upgrade_smoke.py --driver OpenGL
+python -B qmclient_scripts/integration/repeat_smoke.py --driver Vulkan
+```
 
 ## 独立 SDK 接入验证
 

@@ -17,6 +17,7 @@ target_link_libraries(tw_map_example PRIVATE tw_sdk)
 target_compile_features(tw_map_example PRIVATE cxx_std_17)
 target_compile_definitions(tw_map_example PRIVATE TW_PLUGIN_BUILD)
 set_target_properties(tw_map_example PROPERTIES PREFIX "")
+set_property(TARGET tw_map_example APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/manifest.ini")
 add_custom_command(TARGET tw_map_example POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
           "${CMAKE_CURRENT_SOURCE_DIR}/manifest.ini" "$<TARGET_FILE_DIR:tw_map_example>/manifest.ini"

@@ -28,6 +28,7 @@ public:
 	void OnInit() override;
 	void OnRender() override;
 	void OnMapLoad() override;
+	void RenderScene(vec2 Center, float Zoom);
 	void OnStateChange(int NewState, int OldState) override;
 
 	virtual CCamera *GetCurCamera();
@@ -37,7 +38,9 @@ public:
 private:
 	CRenderLayerParams m_Params;
 	CMapRenderer m_MapRenderer;
-	bool m_UsingExternalRenderer = false;
+	void EnsureRenderer();
+	bool m_RendererLoaded = false;
+	bool m_SceneUsed = false;
 	CEnvelopeState m_EnvEvaluator;
 };
 

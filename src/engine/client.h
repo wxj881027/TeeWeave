@@ -214,6 +214,8 @@ public:
 
 	// actions
 	virtual void Connect(const char *pAddress, const char *pPassword = nullptr) = 0;
+	virtual void ConnectPublic(const char *) {}
+	virtual int AvailableNetTypes() const { return 0; }
 	virtual void Disconnect() = 0;
 
 	// dummy

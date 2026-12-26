@@ -24,6 +24,8 @@ void CMenus::SetNeedSendInfo()
 
 void CMenus::RenderSettings(CUIRect MainView)
 {
+	if(g_Config.m_UiSettingsPage != SETTINGS_TEEWEAVE)
+		CloseTeeWeaveEditor();
 	// render background
 	CUIRect Button, TabBar, RestartBar;
 	MainView.VSplitRight(120.0f, &MainView, &TabBar);

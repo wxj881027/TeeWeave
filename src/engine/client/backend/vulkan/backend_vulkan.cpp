@@ -3191,6 +3191,7 @@ protected:
 			-((State.m_ScreenTL.x + State.m_ScreenBR.x) / (State.m_ScreenBR.x - State.m_ScreenTL.x)),
 			-((State.m_ScreenTL.y + State.m_ScreenBR.y) / (State.m_ScreenBR.y - State.m_ScreenTL.y)),
 		};
+		State.ApplyView(Matrix[0], Matrix[2], Matrix[6], Matrix[1], Matrix[3], Matrix[7], false);
 	}
 
 	[[nodiscard]] bool GetIsTextured(const CCommandBuffer::SState &State)
@@ -3331,9 +3332,8 @@ protected:
 			VkRect2D Scissor;
 			// convert from OGL to vulkan clip
 
-			// the scissor always assumes the presented viewport, because the front-end keeps the calculation
-			// for the forced viewport in sync
-			auto ScissorViewport = m_VKSwapImgAndViewportExtent.GetPresentedImageViewport();
+			// 局部视口内的图层已按局部像素计算裁剪，只需转换纵轴并加视口偏移。
+			const auto ScissorViewport = m_HasDynamicViewport ? m_DynamicViewportSize : m_VKSwapImgAndViewportExtent.GetPresentedImageViewport();
 			if(State.m_ClipEnable)
 			{
 				int32_t ScissorY = (int32_t)ScissorViewport.height - ((int32_t)State.m_ClipY + (int32_t)State.m_ClipH);
@@ -3347,13 +3347,10 @@ protected:
 				Scissor.extent = {ScissorViewport.width, ScissorViewport.height};
 			}
 
-			// if there is a dynamic viewport make sure the scissor data is scaled down to that
 			if(m_HasDynamicViewport)
 			{
-				Scissor.offset.x = (int32_t)(((float)Scissor.offset.x / (float)ScissorViewport.width) * (float)m_DynamicViewportSize.width) + m_DynamicViewportOffset.x;
-				Scissor.offset.y = (int32_t)(((float)Scissor.offset.y / (float)ScissorViewport.height) * (float)m_DynamicViewportSize.height) + m_DynamicViewportOffset.y;
-				Scissor.extent.width = (uint32_t)(((float)Scissor.extent.width / (float)ScissorViewport.width) * (float)m_DynamicViewportSize.width);
-				Scissor.extent.height = (uint32_t)(((float)Scissor.extent.height / (float)ScissorViewport.height) * (float)m_DynamicViewportSize.height);
+				Scissor.offset.x += m_DynamicViewportOffset.x;
+				Scissor.offset.y += m_DynamicViewportOffset.y;
 			}
 
 			Viewport.x = std::clamp(Viewport.x, 0.0f, std::numeric_limits<decltype(Viewport.x)>::max());

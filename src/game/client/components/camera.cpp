@@ -611,6 +611,11 @@ void CCamera::SetZoom(float Target, int Smoothness, bool IsUser)
 	ChangeZoom(Target, Smoothness, IsUser);
 }
 
+float CCamera::LimitZoom(float Zoom)
+{
+	return std::clamp(Zoom, MinZoomLevel(), MaxZoomLevel());
+}
+
 bool CCamera::ZoomAllowed() const
 {
 	return GameClient()->m_Snap.m_SpecInfo.m_Active ||

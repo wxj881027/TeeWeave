@@ -53,18 +53,38 @@ void Print(const tw::CCatalog &Catalog, const tw::SMod &Mod, bool Details)
 		return;
 	const auto Path = (Mod.m_Path.parent_path().filename() / Mod.m_Path.filename()).generic_u8string();
 	std::cout << "  文件  " << std::string_view(reinterpret_cast<const char *>(Path.data()), Path.size()) << '\n'
-		  << "  启用  " << (Mod.m_Enabled ? "是" : "否") << '\n'
+		  << "  启用设置  " << (Mod.m_Enabled ? "开" : "关") << '\n'
 		  << "  SHA-256  " << Mod.m_Digest << '\n';
+	if(!Mod.m_ManifestDigest.empty())
+		std::cout << "  清单 SHA-256  " << Mod.m_ManifestDigest << '\n';
 	if(!Mod.m_Version.empty())
 		std::cout << "  版本  " << Mod.m_Version << '\n';
+	if(!Mod.m_Category.empty())
+		std::cout << "  分类  " << Mod.m_Category << '\n';
+	if(!Mod.m_Author.empty())
+		std::cout << "  作者  " << Mod.m_Author << '\n';
+	if(!Mod.m_Description.empty())
+		std::cout << "  简介  " << Mod.m_Description << '\n';
+	if(!Mod.m_Usage.empty())
+		std::cout << "  使用  " << Mod.m_Usage << '\n';
 	if(!Mod.m_Build.empty())
 		std::cout << "  构建  " << Mod.m_Build << '\n';
 	if(Mod.m_Native)
 		std::cout << "  原生信任  " << (Mod.m_Trusted ? "已信任此摘要" : "未信任") << '\n';
 	for(const auto &Id : Mod.m_vRequires)
 		std::cout << "  依赖  " << Id << '\n';
+	for(const auto &Id : Mod.m_vConflicts)
+		std::cout << "  可能冲突  " << Id << '\n';
+	for(const auto &[From, Keys] : Mod.m_Imports)
+		for(const auto &[Key, Old] : Keys)
+			std::cout << "  可选导入  " << From << "  " << Old << " -> " << Key << '\n';
 	for(const auto &Permission : Mod.m_vPermissions)
-		std::cout << "  权限  " << Permission << (Mod.Allows(Permission) ? "  已授予" : "  未授予") << '\n';
+		std::cout << (Mod.Required(Permission) ? "  必要权限  " : "  可选权限  ") << Permission
+			  << (Mod.Allows(Permission) ? "  已授予" : "  未授予") << '\n';
+	for(const auto &[Action, Label] : Mod.m_vActions)
+		std::cout << "  按键动作  " << Label << "  " << Action << '\n';
+	for(const auto &[Key, Label] : Mod.m_vTexts)
+		std::cout << "  文本参数  " << Label << "  " << Key << '\n';
 	for(const auto &Slot : Mod.m_vReplaces)
 	{
 		const auto Choice = Catalog.Selected(Slot);

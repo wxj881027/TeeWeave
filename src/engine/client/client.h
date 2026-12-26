@@ -121,6 +121,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	int m_GotRconCommands = 0;
 	char m_aPassword[sizeof(g_Config.m_Password)] = "";
 	bool m_SendPassword = false;
+	void ConnectImpl(const char *pAddress, const char *pPassword, bool Public);
 
 	int m_ExpectedMaplistEntries = -1;
 	std::vector<std::string> m_vMaplistEntries;
@@ -339,6 +340,8 @@ public:
 	void OnPostConnect(int Conn);
 
 	void Connect(const char *pAddress, const char *pPassword = nullptr) override;
+	void ConnectPublic(const char *pAddress) override;
+	int AvailableNetTypes() const override { return m_aNetClient[CONN_MAIN].NetType(); }
 	void DisconnectWithReason(const char *pReason);
 	void Disconnect() override;
 

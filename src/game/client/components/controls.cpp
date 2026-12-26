@@ -17,6 +17,7 @@
 #include <game/client/components/menus.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/gameclient.h>
+#include <game/bridge.h>
 #include <game/collision.h>
 #include <game/localization.h>
 
@@ -66,6 +67,7 @@ struct CInputState
 	CControls *m_pControls;
 	int *m_apVariables[NUM_DUMMIES];
 	bool m_IsMouseAction;
+	int m_PressIndex = -1;
 };
 
 void CControls::ConKeyInputState(IConsole::IResult *pResult, void *pUserData)
@@ -76,7 +78,14 @@ void CControls::ConKeyInputState(IConsole::IResult *pResult, void *pUserData)
 		return;
 
 	const int Stroke = pResult->GetInteger(0);
-	*pState->m_apVariables[g_Config.m_ClDummy] = Stroke;
+	auto &Value = *pState->m_apVariables[g_Config.m_ClDummy];
+	const bool Press = Stroke && !Value;
+	Value = Stroke;
+	if(Press && pState->m_PressIndex >= 0)
+	{
+		if(auto &pBridge = pState->m_pControls->GameClient()->m_pTeeWeave)
+			pBridge->ControlPress(pState->m_PressIndex);
+	}
 
 	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
 		pState->m_pControls->m_aMouseOnAction[g_Config.m_ClDummy] = true;
@@ -127,19 +136,19 @@ void CControls::OnConsoleInit()
 {
 	// game commands
 	{
-		static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, false};
+		static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, false, 0};
 		Console()->Register("+left", "", CFGFLAG_CLIENT, ConKeyInputState, &s_State, "Move left");
 	}
 	{
-		static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, false};
+		static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, false, 1};
 		Console()->Register("+right", "", CFGFLAG_CLIENT, ConKeyInputState, &s_State, "Move right");
 	}
 	{
-		static CInputState s_State = {this, {&m_aInputData[0].m_Jump, &m_aInputData[1].m_Jump}, false};
+		static CInputState s_State = {this, {&m_aInputData[0].m_Jump, &m_aInputData[1].m_Jump}, false, 2};
 		Console()->Register("+jump", "", CFGFLAG_CLIENT, ConKeyInputState, &s_State, "Jump");
 	}
 	{
-		static CInputState s_State = {this, {&m_aInputData[0].m_Hook, &m_aInputData[1].m_Hook}, true};
+		static CInputState s_State = {this, {&m_aInputData[0].m_Hook, &m_aInputData[1].m_Hook}, true, 3};
 		Console()->Register("+hook", "", CFGFLAG_CLIENT, ConKeyInputState, &s_State, "Hook");
 	}
 	{
@@ -478,9 +487,12 @@ bool CControls::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 	if(GameClient()->m_Snap.m_SpecInfo.m_Active && GameClient()->m_Snap.m_SpecInfo.m_SpectatorId < 0)
 		Factor *= GameClient()->m_Camera.m_Zoom;
 
-	m_aMousePos[g_Config.m_ClDummy] += vec2(x, y) * Factor;
+	const vec2 Delta = vec2(x, y) * Factor;
+	m_aMousePos[g_Config.m_ClDummy] += CursorType == IInput::CURSOR_MOUSE ? GameClient()->m_pTeeWeave->MouseDelta(Delta) : Delta;
 	GameClient()->m_Controls.m_aMouseInputType[g_Config.m_ClDummy] = CControls::EMouseInputType::RELATIVE;
 	ClampMousePos();
+	if(CursorType == IInput::CURSOR_MOUSE)
+		GameClient()->m_pTeeWeave->LimitPointer(m_aMousePos[g_Config.m_ClDummy]);
 	return true;
 }
 

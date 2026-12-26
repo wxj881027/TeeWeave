@@ -18,9 +18,6 @@ void CPlatform::ConsoleInit(IConsole *pConsole)
 	pConsole->Register("tw_reload", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *p) {
 		static_cast<CPlatform *>(p)->Reload();
 	}, this, "Reload mods at the next frame boundary");
-	pConsole->Register("tw_enable", "s[id]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *p) {
-		static_cast<CPlatform *>(p)->Command("enable", pResult->GetString(0));
-	}, this, "Enable a mod without granting permissions");
 	pConsole->Register("tw_disable", "s[id]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *p) {
 		static_cast<CPlatform *>(p)->Command("disable", pResult->GetString(0));
 	}, this, "Disable a mod and reload dependents");

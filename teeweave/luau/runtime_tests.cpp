@@ -58,6 +58,31 @@ void Registry()
 	Check(Result.type == TW_NUMBERS && Result.size == 2 && static_cast<const double *>(Result.data)[1] == 3, "array service return");
 }
 
+void NamedPlayers()
+{
+	SHost Host;
+	Host.m_Api.call = [](void *, const char *pName, const TwValue *pArgs, size_t Count) {
+		static const double s_aClock[]{100, 50};
+		static const double s_aActors[]{2, 10, 11, 3, 4, 0, 1, 2, 30, 0, 1, 12, 14, 3, 4, 140, 4, 95,
+			5, 20, 21, 0, 0, 0, 1, 3, 7, 0, 0, 12, 14, -1, 2, 90, 0, 80};
+		const std::string_view Name(pName);
+		if(Name == "game.local_id") return TwNumber(2);
+		if(Name == "world.clock") return TwNumbers(s_aClock, 2);
+		if(Name == "world.actor" && Count == 1 && pArgs[0].number == 2) return TwNumbers(s_aActors, 18);
+		if(Name == "world.actors") return TwNumbers(s_aActors, 36);
+		return TwNumbers(nullptr, 0);
+	};
+	Check(Host.Load(R"(
+		local a = weave.localPlayer()
+		assert(a.id == 2 and a.position.x == 10 and a.velocity.y == 4 and a.team == 4)
+		assert(a.hookEnd.y == 14 and a.solo and a.frozen and not a.deepFrozen)
+		assert(weave.player(2).weapon == 2 and weave.player(4) == nil)
+		local both = weave.players()
+		assert(#both == 2 and both[2].id == 5 and not both[2].frozen)
+	)"), "named player access");
+	Check(TwLuauHeap(Host.m_pScript, Host.m_Destroy) > 0, "live Luau heap");
+}
+
 void NestedCall()
 {
 	SHost Host;
@@ -168,6 +193,7 @@ int main(int argc, char **argv)
 		}
 		Sandbox();
 		Registry();
+		NamedPlayers();
 		NestedCall();
 		Registration();
 		OpaqueObjects();

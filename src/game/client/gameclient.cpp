@@ -503,11 +503,13 @@ void CGameClient::OnUpdate()
 	}
 
 	m_LocalServer.Update();
+	m_pTeeWeave->UpdateFollow();
 }
 
 void CGameClient::OnInput(const IInput::CEvent &Event)
 {
-	m_pTeeWeave->Input(Event);
+	if(m_pTeeWeave->Input(Event))
+		return;
 	for(auto &pComponent : m_vpInput)
 	{
 		// Events with flag `FLAG_RELEASE` must always be forwarded to all components so keys being
@@ -519,6 +521,7 @@ void CGameClient::OnInput(const IInput::CEvent &Event)
 
 void CGameClient::OnDummySwap()
 {
+	m_pTeeWeave->StopPractice();
 	if(g_Config.m_ClDummyResetOnSwitch)
 	{
 		int PlayerOrDummy = (g_Config.m_ClDummyResetOnSwitch == 2) ? g_Config.m_ClDummy : (!g_Config.m_ClDummy);
@@ -535,14 +538,15 @@ int CGameClient::OnSnapInput(int *pData, bool Dummy, bool Force)
 {
 	if(!Dummy)
 	{
-		return m_Controls.SnapInput(pData);
+		const int Size = m_Controls.SnapInput(pData);
+		return m_pTeeWeave->Controls(pData, Size);
 	}
 	if(m_aLocalIds[!g_Config.m_ClDummy] < 0)
 	{
 		return 0;
 	}
 
-	if(!g_Config.m_ClDummyHammer)
+	if(!g_Config.m_ClDummyHammer && !m_pTeeWeave->Hammer())
 	{
 		if(m_DummyFire != 0)
 		{
@@ -552,11 +556,11 @@ int CGameClient::OnSnapInput(int *pData, bool Dummy, bool Force)
 
 		if(!Force && (!m_DummyInput.m_Direction && !m_DummyInput.m_Jump && !m_DummyInput.m_Hook))
 		{
-			return 0;
+			return m_pTeeWeave->PartnerInput(pData, 0, false);
 		}
 
 		mem_copy(pData, &m_DummyInput, sizeof(m_DummyInput));
-		return sizeof(m_DummyInput);
+		return m_pTeeWeave->PartnerInput(pData, sizeof(m_DummyInput), false);
 	}
 	else
 	{
@@ -579,7 +583,7 @@ int CGameClient::OnSnapInput(int *pData, bool Dummy, bool Force)
 		m_HammerInput.m_TargetY = (int)Dir.y;
 
 		mem_copy(pData, &m_HammerInput, sizeof(m_HammerInput));
-		return sizeof(m_HammerInput);
+		return m_pTeeWeave->PartnerInput(pData, sizeof(m_HammerInput), true);
 	}
 }
 
@@ -842,7 +846,7 @@ void CGameClient::OnRender()
 			else
 			{
 				if(
-					str_comp(m_aClients[m_aLocalIds[0]].m_aName, Client()->PlayerName()) ||
+					str_comp(m_aClients[m_aLocalIds[0]].m_aName, m_pTeeWeave->ProfileName(0, Client()->PlayerName())) ||
 					str_comp(m_aClients[m_aLocalIds[0]].m_aClan, g_Config.m_PlayerClan) ||
 					m_aClients[m_aLocalIds[0]].m_Country != g_Config.m_PlayerCountry ||
 					str_comp(m_aClients[m_aLocalIds[0]].m_aSkinName, g_Config.m_ClPlayerSkin) ||
@@ -874,7 +878,7 @@ void CGameClient::OnRender()
 				else
 				{
 					if(
-						str_comp(m_aClients[m_aLocalIds[1]].m_aName, Client()->DummyName()) ||
+						str_comp(m_aClients[m_aLocalIds[1]].m_aName, m_pTeeWeave->ProfileName(1, Client()->DummyName())) ||
 						str_comp(m_aClients[m_aLocalIds[1]].m_aClan, g_Config.m_ClDummyClan) ||
 						m_aClients[m_aLocalIds[1]].m_Country != g_Config.m_ClDummyCountry ||
 						str_comp(m_aClients[m_aLocalIds[1]].m_aSkinName, g_Config.m_ClDummySkin) ||
@@ -895,10 +899,13 @@ void CGameClient::OnRender()
 	}
 
 	UpdateManagedTeeRenderInfos();
+	m_pTeeWeave->FinishControls();
 }
 
 void CGameClient::OnDummyDisconnect()
 {
+	if(m_pTeeWeave)
+		m_pTeeWeave->DummyDisconnected();
 	m_aLocalIds[1] = -1;
 	m_aDDRaceMsgSent[1] = false;
 	m_aShowOthers[1] = SHOW_OTHERS_NOT_SET;
@@ -1142,6 +1149,8 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 	// TODO: this should be done smarter
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnMessage(MsgId, pRawMsg);
+	if(MsgId == NETMSGTYPE_SV_VOTESET)
+		m_pTeeWeave->Vote();
 
 	if(MsgId == NETMSGTYPE_SV_READYTOENTER)
 	{
@@ -1206,6 +1215,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 		// reset character prediction
 		if(!(m_GameWorld.m_WorldConfig.m_IsFNG && pMsg->m_Weapon == WEAPON_LASER))
 		{
+			m_pTeeWeave->Death(pMsg->m_Victim, pMsg->m_Killer, pMsg->m_Weapon);
 			m_CharOrder.GiveWeak(pMsg->m_Victim);
 			if(CCharacter *pChar = m_GameWorld.GetCharacterById(pMsg->m_Victim))
 				pChar->ResetPrediction();
@@ -1227,6 +1237,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 					pChar->ResetPrediction();
 					vStrongWeakSorted.emplace_back(i, pMsg->m_First == i ? MAX_CLIENTS : (pChar ? pChar->GetStrongWeakId() : 0));
 				}
+				m_pTeeWeave->Death(i, -1, WEAPON_WORLD);
 				m_GameWorld.ReleaseHooked(i);
 			}
 		}
@@ -1276,6 +1287,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 
 void CGameClient::OnStateChange(int NewState, int OldState)
 {
+	m_pTeeWeave->FollowState(NewState, OldState);
 	// reset everything when not already connected (to keep gathered stuff)
 	if(NewState < IClient::STATE_ONLINE)
 		OnReset();
@@ -1418,6 +1430,8 @@ void CGameClient::ProcessEvents()
 	if(m_SuppressEvents)
 		return;
 
+	const auto LocalSounds = m_pTeeWeave->LocalSounds();
+
 	int SnapType = IClient::SNAP_CURRENT;
 	int Num = Client()->SnapNumItems(SnapType);
 	for(int Index = 0; Index < Num; Index++)
@@ -1455,7 +1469,7 @@ void CGameClient::ProcessEvents()
 			vec2 HammerHitPos = vec2(pEvent->m_X, pEvent->m_Y);
 			if(!m_PredictedWorld.CheckPredictedEventHandled(CGameWorld::CPredictedEvent(Item.m_Type, HammerHitPos, -1, Client()->GameTick(g_Config.m_ClDummy))))
 			{
-				m_Effects.HammerHit(HammerHitPos, Alpha, Volume);
+				m_Effects.HammerHit(HammerHitPos, Alpha, m_pTeeWeave->MuteWorld(LocalSounds, SOUND_HAMMER_HIT, HammerHitPos) ? 0.f : Volume);
 			}
 		}
 		else if(Item.m_Type == NETEVENTTYPE_BIRTHDAY)
@@ -1490,7 +1504,8 @@ void CGameClient::ProcessEvents()
 			vec2 SoundPos = vec2(pEvent->m_X, pEvent->m_Y);
 			if(!m_PredictedWorld.CheckPredictedEventHandled(CGameWorld::CPredictedEvent(Item.m_Type, SoundPos, -1, Client()->GameTick(g_Config.m_ClDummy), pEvent->m_SoundId)))
 			{
-				m_Sounds.PlayAt(CSounds::CHN_WORLD, pEvent->m_SoundId, 1.0f, SoundPos);
+				if(!m_pTeeWeave->MuteWorld(LocalSounds, pEvent->m_SoundId, SoundPos))
+					m_Sounds.PlayAt(CSounds::CHN_WORLD, pEvent->m_SoundId, 1.0f, SoundPos);
 			}
 		}
 		else if(Item.m_Type == NETEVENTTYPE_MAPSOUNDWORLD)
@@ -2436,7 +2451,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 				const bool Grounded = Collision()->IsOnGround(vec2(m_Snap.m_aCharacters[i].m_Prev.m_X, m_Snap.m_aCharacters[i].m_Prev.m_Y), CCharacterCore::PhysicalSize());
 				if(!Grounded)
 				{
-					m_Effects.AirJump(Pos, Alpha, Volume);
+					m_Effects.AirJump(Pos, Alpha, m_pTeeWeave->MuteJump(i) ? 0.f : Volume);
 				}
 			}
 		}
@@ -3232,7 +3247,7 @@ void CGameClient::SendInfo(bool Start)
 	else
 	{
 		CNetMsg_Cl_ChangeInfo Msg;
-		Msg.m_pName = Client()->PlayerName();
+		Msg.m_pName = m_pTeeWeave->ProfileName(0, Client()->PlayerName());
 		Msg.m_pClan = g_Config.m_PlayerClan;
 		Msg.m_Country = g_Config.m_PlayerCountry;
 		Msg.m_pSkin = g_Config.m_ClPlayerSkin;
@@ -3274,7 +3289,7 @@ void CGameClient::SendDummyInfo(bool Start)
 	else
 	{
 		CNetMsg_Cl_ChangeInfo Msg;
-		Msg.m_pName = Client()->DummyName();
+		Msg.m_pName = m_pTeeWeave->ProfileName(1, Client()->DummyName());
 		Msg.m_pClan = g_Config.m_ClDummyClan;
 		Msg.m_Country = g_Config.m_ClDummyCountry;
 		Msg.m_pSkin = g_Config.m_ClDummySkin;
@@ -3318,7 +3333,9 @@ void CGameClient::ConTeam(IConsole::IResult *pResult, void *pUserData)
 
 void CGameClient::ConKill(IConsole::IResult *pResult, void *pUserData)
 {
-	((CGameClient *)pUserData)->SendKill();
+	auto *pSelf = static_cast<CGameClient *>(pUserData);
+	if(!pSelf->m_pTeeWeave || !pSelf->m_pTeeWeave->BlockKill())
+		pSelf->SendKill();
 }
 
 void CGameClient::ConReadyChange7(IConsole::IResult *pResult, void *pUserData)

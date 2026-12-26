@@ -7,8 +7,14 @@
 #include <game/client/component.h>
 #include <game/client/render.h>
 
+namespace tw
+{
+class CScene;
+}
+
 class CPlayers : public CComponent
 {
+	friend class tw::CScene;
 	friend class CGhost;
 
 	void RenderHand6(const CTeeRenderInfo *pInfo, vec2 HandPos, float HandAngle, float Alpha);
@@ -21,14 +27,16 @@ class CPlayers : public CComponent
 		const CNetObj_Character *pPlayerChar,
 		const CTeeRenderInfo *pRenderInfo,
 		int ClientId,
-		float Intra = 0.f);
+		float Intra = 0.f,
+		const vec2 *pScenePos = nullptr);
 	void RenderHook(
 		const CScreenRect &ScreenRect,
 		const CNetObj_Character *pPrevChar,
 		const CNetObj_Character *pPlayerChar,
 		const CTeeRenderInfo *pRenderInfo,
 		int ClientId,
-		float Intra = 0.f);
+		float Intra = 0.f,
+		const vec2 *pScenePos = nullptr);
 	void RenderHookCollLine(
 		const CScreenRect &ScreenRect,
 		const CNetObj_Character *pPrevChar,
