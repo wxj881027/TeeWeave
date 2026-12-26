@@ -1,10 +1,15 @@
 -- id=rushie.no-flakes
 -- name=Rushie 隐藏冻结雪花
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=画面与声音
+-- description=只取消选定角色周围的冻结雪花，保留冰冻状态和其他特效。
+-- usage=选择作用角色，当目标进入冻结状态时隐藏其雪花。解冻逻辑不变。
+-- parameters=角色范围
+-- tags=rc_hide_frozen_flakes_effect
 -- permissions=render.style
+-- required=render.style
 
--- 只取消选定角色周围的冻结雪花，保留冰冻状态和其他特效。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 3, "自己|本体和分身|所有人|其他玩家"),

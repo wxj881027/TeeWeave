@@ -1,11 +1,15 @@
 -- id=best.optimizer
 -- name=Best 原版渲染减负
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=画面与声音
+-- description=可分别跳过原版粒子绘制、地图四边形和高细节图层。提供按帧耗时自动启停的模式。
+-- usage=隐藏四边形可能漏掉地图作者绘制的路线标记，默认保留。只对主视角的原版地图渲染生效。自动模式参考游戏帧时间，回放变速期间请选始终。
+-- parameters=生效条件、目标帧率、恢复等待 (ms)、原版粒子、地图四边形、高细节图层
+-- tags=bc_optimizer
 -- permissions=render.filter
+-- required=render.filter
 
--- 可分别跳过原版粒子绘制、地图四边形和高细节图层。提供按帧耗时自动启停的模式。
--- 操作 隐藏四边形可能漏掉地图作者绘制的路线标记，默认保留。只对主视角的原版地图渲染生效。自动模式参考游戏帧时间，回放变速期间请选始终。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "生效条件", 1, "始终|帧率偏低时"),

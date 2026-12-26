@@ -1,11 +1,15 @@
 -- id=qm.gores
 -- name=Qm Gores 切锤
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=输入控制
+-- description=开火时切锤，松开后恢复手枪或原先的武器。手动切换优先。
+-- usage=不改预测。普通 DDRace 服的 Gores 地图可自行将使用条件改为所有地图。
+-- parameters=使用条件、携带其他武器
+-- tags=qm_gores
 -- permissions=game.input,game.weapon
+-- required=game.input,game.weapon
 
--- 开火时切锤，松开后恢复手枪或原先的武器。手动切换优先。
--- 操作 不改预测。普通 DDRace 服的 Gores 地图可自行将使用条件改为所有地图。
 local o = weave.options
 local cfg = {
     where = o.choice("where", "使用条件", 1, "仅 Gores 模式|所有地图"),

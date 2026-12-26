@@ -1,11 +1,16 @@
 -- id=qm.freeze-chat
 -- name=Qm 冻结通知动作
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=进入冻结时按概率发送自定义公开消息或游戏表情。每次连续冻结最多一次。
+-- usage=默认只尝试表情。公开消息需要授权发送聊天，选择公开消息或两者模式并填写正文。填好后点「应用」。
+-- parameters=触发概率 (%)、执行动作、表情编号、冷却时间 (秒)
+-- tags=qm_freeze_chat_enabled
 -- permissions=game.emote,chat.send
+-- texts=message|冻结时的公开消息
+-- needs=icon|game.emote
 
--- 进入冻结时按概率发送自定义公开消息或游戏表情。每次连续冻结最多一次。
--- 操作 默认只尝试表情。公开消息需要单独允许 chat.send，选择对应模式，并用 tw_text qm.freeze-chat message 文本 填写内容。
 local o = weave.options
 local cfg = {
     chance = o.slider("chance", "触发概率 (%)", 100, 1, 100),

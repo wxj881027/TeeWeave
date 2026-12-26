@@ -503,11 +503,13 @@ void CGameClient::OnUpdate()
 	}
 
 	m_LocalServer.Update();
+	m_pTeeWeave->UpdateFollow();
 }
 
 void CGameClient::OnInput(const IInput::CEvent &Event)
 {
-	m_pTeeWeave->Input(Event);
+	if(m_pTeeWeave->Input(Event))
+		return;
 	for(auto &pComponent : m_vpInput)
 	{
 		// Events with flag `FLAG_RELEASE` must always be forwarded to all components so keys being
@@ -1285,6 +1287,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 
 void CGameClient::OnStateChange(int NewState, int OldState)
 {
+	m_pTeeWeave->FollowState(NewState, OldState);
 	// reset everything when not already connected (to keep gathered stuff)
 	if(NewState < IClient::STATE_ONLINE)
 		OnReset();
@@ -1427,6 +1430,8 @@ void CGameClient::ProcessEvents()
 	if(m_SuppressEvents)
 		return;
 
+	const auto LocalSounds = m_pTeeWeave->LocalSounds();
+
 	int SnapType = IClient::SNAP_CURRENT;
 	int Num = Client()->SnapNumItems(SnapType);
 	for(int Index = 0; Index < Num; Index++)
@@ -1464,7 +1469,7 @@ void CGameClient::ProcessEvents()
 			vec2 HammerHitPos = vec2(pEvent->m_X, pEvent->m_Y);
 			if(!m_PredictedWorld.CheckPredictedEventHandled(CGameWorld::CPredictedEvent(Item.m_Type, HammerHitPos, -1, Client()->GameTick(g_Config.m_ClDummy))))
 			{
-				m_Effects.HammerHit(HammerHitPos, Alpha, Volume);
+				m_Effects.HammerHit(HammerHitPos, Alpha, m_pTeeWeave->MuteWorld(LocalSounds, SOUND_HAMMER_HIT, HammerHitPos) ? 0.f : Volume);
 			}
 		}
 		else if(Item.m_Type == NETEVENTTYPE_BIRTHDAY)
@@ -1499,7 +1504,8 @@ void CGameClient::ProcessEvents()
 			vec2 SoundPos = vec2(pEvent->m_X, pEvent->m_Y);
 			if(!m_PredictedWorld.CheckPredictedEventHandled(CGameWorld::CPredictedEvent(Item.m_Type, SoundPos, -1, Client()->GameTick(g_Config.m_ClDummy), pEvent->m_SoundId)))
 			{
-				m_Sounds.PlayAt(CSounds::CHN_WORLD, pEvent->m_SoundId, 1.0f, SoundPos);
+				if(!m_pTeeWeave->MuteWorld(LocalSounds, pEvent->m_SoundId, SoundPos))
+					m_Sounds.PlayAt(CSounds::CHN_WORLD, pEvent->m_SoundId, 1.0f, SoundPos);
 			}
 		}
 		else if(Item.m_Type == NETEVENTTYPE_MAPSOUNDWORLD)
@@ -2445,7 +2451,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 				const bool Grounded = Collision()->IsOnGround(vec2(m_Snap.m_aCharacters[i].m_Prev.m_X, m_Snap.m_aCharacters[i].m_Prev.m_Y), CCharacterCore::PhysicalSize());
 				if(!Grounded)
 				{
-					m_Effects.AirJump(Pos, Alpha, Volume);
+					m_Effects.AirJump(Pos, Alpha, m_pTeeWeave->MuteJump(i) ? 0.f : Volume);
 				}
 			}
 		}

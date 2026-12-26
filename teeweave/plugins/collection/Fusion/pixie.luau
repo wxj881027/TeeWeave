@@ -1,10 +1,13 @@
 -- id=fusion.pixie
 -- name=Fusion 果冻飞宠
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=一只会扇翅的小精灵绕身飞行，遇墙反弹。与其他角色接触会被弹开，收缩后恢复。
+-- usage=只模拟宠物自己的碰撞。不会推动角色或改变游戏物理。
+-- parameters=体型 (%)、飞行速度 (%)、环绕距离、弹性 (%)、与其他角色碰撞、翅膀、配色、不透明度 (%)
+-- tags=fc_interactive_pet
 
--- 一只会扇翅的小精灵绕身飞行，遇墙反弹。与其他角色接触会被弹开，收缩后恢复。
--- 操作 只模拟宠物自己的碰撞。不会推动角色或改变游戏物理。
 local o = weave.options
 local cfg = {
     size = o.slider("size", "体型 (%)", 100, 20, 400),

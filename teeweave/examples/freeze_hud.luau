@@ -1,5 +1,12 @@
 -- id=freeze.hud
 -- name=掉水计数 HUD
+-- version=1.1.0
+-- author=TeeWeave
+-- category=练习与保护
+-- description=在画面上显示当前控制角色的掉水次数。
+-- usage=先启用「掉水计数服务」，再按需要调整显示样式。切换分身会切换统计对象。
+-- parameters=字号、距左侧、距顶部、背景不透明度、冻结时文字颜色
+-- tags=冻结 掉水 HUD
 -- requires=freeze.stats
 
 local o = weave.options

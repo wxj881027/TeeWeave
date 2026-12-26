@@ -355,6 +355,7 @@ public:
 	virtual bool IsRefreshing() const = 0;
 	virtual bool IsGettingServerlist() const = 0;
 	virtual bool IsServerlistError() const = 0;
+	virtual class IServerBrowserHttp *HttpDirectory() const { return nullptr; }
 	virtual int LoadingProgression() const = 0;
 
 	virtual int NumServers() const = 0;

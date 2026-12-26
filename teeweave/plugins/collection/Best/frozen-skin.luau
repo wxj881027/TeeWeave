@@ -1,11 +1,15 @@
 -- id=best.frozen-skin
 -- name=Best 冰冻外观
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=冻结时临时使用当前已加载的一套外观，解冻后立即恢复。
+-- usage=不按名称下载新皮肤。需要目标玩家当前在本服。
+-- parameters=角色范围、借用外观、玩家编号、暗化 (%)
+-- tags=bc_frozen_skin
 -- permissions=render.style
+-- required=render.style
 
--- 冻结时临时使用当前已加载的一套外观，解冻后立即恢复。
--- 操作 不按名称下载新皮肤。需要目标玩家当前在本服。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 3, "自己|本体和分身|所有人|其他玩家"),

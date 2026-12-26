@@ -1,11 +1,15 @@
 -- id=qm.duo-rescue
 -- name=Qm 双人练习救援
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=练习与保护
+-- description=仅在服务器明确标记的两人练习队中，两人持续冻结后各请求一次 /r。队中有其他玩家时暂停。
+-- usage=本地练习可在 Qm 本地练习的「冻结自动回点」里选择两人都冻结。
+-- parameters=冻结阈值 (Tick)
+-- tags=qm_duo_practice_auto_rescue
 -- permissions=game.rescue
+-- required=game.rescue
 
--- 仅在服务器明确标记的两人练习队中，两人持续冻结后各请求一次 /r。队中有其他玩家时暂停。
--- 操作 本地练习可在 Qm 本地练习的「冻结自动回点」里选择两人都冻结。
 local o = weave.options
 local cfg = {
     wait = o.slider("wait", "冻结阈值 (Tick)", 100, 10, 500),

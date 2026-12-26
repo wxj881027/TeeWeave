@@ -1,11 +1,16 @@
 -- id=arghena.flourish
 -- name=Arghena 蓄力转枪与连转
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=render.style,game.input
+-- category=外观
+-- description=长按开火让锤子或普通手枪逐渐加速旋转，也可以用独立动作键逐圈加速。松手后收尾。
+-- usage=默认长按开火触发。使用连转动作键时，另授权按键并给「按住连转」绑定空闲键。喷气手枪不触发。
+-- parameters=触发方式、开火蓄力 (ms)、峰值转速 (%)、加速时长 (ms)、连转初始周期 (ms)、最短周期 (ms)、连转周期系数 (%)、收尾持续 (ms)
+-- tags=tc_hold_fire_weapon_spin
+-- permissions=render.style,game.bind
+-- required=render.style
+-- actions=arghena.spin|按住连转
 
--- 长按开火让锤子或普通手枪逐渐加速旋转，也可以用独立动作键逐圈加速。松手后收尾。
--- 操作 连转模式请给空闲键绑定 +tw_action arghena.spin。喷气手枪不触发。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "触发方式", 1, "长按开火|连转动作键|两种均可"),
@@ -19,7 +24,6 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("render.style") then print("等待授权 render.style") return end
-if not weave.allowed("game.input") then print("等待授权 game.input") return end
 
 local down,held,t,cycle,release,phase,slot,dt
 local function reset()
@@ -27,8 +31,10 @@ local function reset()
 end
 reset()
 weave.on("session.reset",reset)
-weave.on("control.lost",reset)
-weave.on("game.action",function(key,on) if key == "arghena.spin" then down = on end end)
+if weave.allowed("game.bind") then
+    weave.on("game.binding_lost",reset)
+    weave.on("game.binding",function(key,on) if key == "arghena.spin" then down = on end end)
+end
 weave.on("frame",function(delta) dt = math.clamp(delta*1000,0,80) end)
 weave.on("render.players",function()
     local a = weave.world.actor(weave.game.local_id())

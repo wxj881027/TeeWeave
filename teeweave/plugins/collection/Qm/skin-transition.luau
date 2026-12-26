@@ -1,11 +1,15 @@
 -- id=qm.skin-transition
 -- name=Qm 换肤过渡
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=观察服务器公布的皮肤名称和配色变化，为本地显示的角色加上淡入、弹性缩放或闪色过渡。
+-- usage=按服务器可见变化触发。本机轮换的动画在 Qm 本体和分身皮肤轮换中配置。
+-- parameters=角色范围、切换样式、时长 (毫秒)、速度曲线、强度 (%)
+-- tags=qm_skin_change_transition
 -- permissions=render.style
+-- required=render.style
 
--- 观察服务器公布的皮肤名称和配色变化，为本地显示的角色加上淡入、弹性缩放或闪色过渡。
--- 操作 按服务器可见变化触发。本机轮换的动画在 Qm 本体和分身皮肤轮换中配置。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

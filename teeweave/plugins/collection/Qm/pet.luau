@@ -1,11 +1,17 @@
 -- id=qm.pet
 -- name=Qm 跟随宠物
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=跟随角色的悬浮宠物，有弹性、惯性和可选的墙面碰撞。可随角色改变眼神和表情。
+-- usage=默认跟随角色外观。授权读取已安装皮肤后，可选择指定本地皮肤并填写 0.6 皮肤名，例如 twinbop。加载前或未找到时沿用角色外观。填好后点「应用」。
+-- parameters=大小 (%)、不透明度 (%)、外观、表情、位置、距离、跟随速度、地图碰撞
+-- tags=qm_pet_show
 -- permissions=assets.skin
+-- texts=skin|宠物皮肤名
+-- groups=size|宠物外观,position|移动和碰撞
+-- needs=skin|assets.skin
 
--- 跟随角色的悬浮宠物，有弹性、惯性和可选的墙面碰撞。可随角色改变眼神和表情。
--- 操作 默认跟随角色外观。授权 assets.skin 后可选本地皮肤，在 F1 用 tw_text qm.pet skin twinbop 改名。加载前或未找到时沿用角色外观。
 local o = weave.options
 local cfg = {
     size = o.slider("size", "大小 (%)", 60, 10, 500),

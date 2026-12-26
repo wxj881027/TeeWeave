@@ -1,11 +1,17 @@
 -- id=qm.skins
 -- name=Qm 本体和分身皮肤轮换
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=本体和分身分别维护轮换顺序。可按玩家名字借用当前皮肤，或者额外授权使用本地皮肤库。
+-- usage=分别填写本体和分身的列表，用 | 分隔。0 毫秒只选一次。玩家模式列表为空时使用其他在线玩家。本地模式填已安装的 0.6 皮肤名，例如 default|bluekitty，载入前或找不到时保留原皮肤。仅影响本机。填好后点「应用」。
+-- parameters=应用对象、来源、本体间隔 (毫秒)、分身间隔 (毫秒)、最多候选数、起点、后续顺序、切换动画、动画长度 (毫秒)
+-- tags=qm_skin_queue_enabled
 -- permissions=render.style,assets.skin
+-- required=render.style
+-- texts=main|本体列表,dummy|分身列表
+-- groups=scope|角色和来源,delay|轮换规则,pulse|切换动画
 
--- 本体和分身分别维护轮换顺序。可按玩家名字借用当前皮肤，或者额外授权使用本地皮肤库。
--- 操作 F1 用 tw_text qm.skins main 名称一|名称二 设置本体，用 tw_text qm.skins dummy 名称三|名称四 设置分身。0 毫秒只选一次。玩家模式列表为空时使用其他在线玩家。本地模式填已安装的 0.6 皮肤名，例如 default|bluekitty，载入前或找不到时保留原皮肤。仅影响本机，不修改公开资料。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "应用对象", 1, "本体|分身|两者"),

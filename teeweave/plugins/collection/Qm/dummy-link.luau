@@ -1,9 +1,13 @@
 -- id=qm.dummy-link
 -- name=Qm 分身距离线
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=在主身和分身之间画线，两个连接不在同一片可见区域时改用各自的快照。
+-- usage=连接分身后生效。距离较远时两边的快照可能有时间差。按需要调整线型、宽度和透明度。
+-- parameters=连接样式、线宽、变色距离（格）、不透明度 (%)
+-- tags=qm_dummy_distance_link
 
--- 在主身和分身之间画线，两个连接不在同一片可见区域时改用各自的快照。
 local o = weave.options
 local cfg = {
     style = o.choice("style", "连接样式", 1, "实线|虚线|流光|水滴"),

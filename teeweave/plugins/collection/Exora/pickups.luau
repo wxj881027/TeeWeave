@@ -1,10 +1,14 @@
 -- id=exora.pickups
 -- name=Exora 拾取物光晕
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=按种类给爱心、护甲、武器和忍者道具增加呼吸光与上升星点。
+-- usage=只装饰当前可见的快照物件，最多 128 件。光晕或星点可以单独调为零。
+-- parameters=爱心、护甲、武器、忍者、着色、配色、光晕半径、星点数、浮动速度 (%)、不透明度 (%)
+-- tags=xc_items_glow
+-- groups=health|道具类型,tint|光晕与星点
 
--- 按种类给爱心、护甲、武器和忍者道具增加呼吸光与上升星点。
--- 操作 只装饰当前可见的快照物件，最多 128 件。光晕或星点可以单独调为零。
 local o = weave.options
 local cfg = {
     health = o.choice("health", "爱心", 1, "开|关"),

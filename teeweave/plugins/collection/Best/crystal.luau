@@ -1,9 +1,13 @@
 -- id=best.crystal
 -- name=Best 水晶光束
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=沿激光和散弹枪光束切分交错的水晶棱面，支持色相滚动。
+-- usage=用激光或射出光束的霰弹枪开火，选择想要覆盖的武器。可调棱面风格、配色、间距和滚动速度。
+-- parameters=光束风格、辉光配色、覆盖类型、晶体间距、截面宽度、色彩速度、不透明度 (%)
+-- tags=bc_laser_glow
 
--- 沿激光和散弹枪光束切分交错的水晶棱面，支持色相滚动。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "光束风格", 1, "水晶|经典|棱镜|脉冲"),

@@ -1,11 +1,15 @@
 -- id=exora.ambience
 -- name=Exora 薄雾与天光
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=随时段在世界里投下斜光，低处积雾，雾团错速飘动。可单独调整光束与雾层。
+-- usage=仅本机时间模式需要读取当前小时。拒绝时使用自选时刻。可以配合 Fog 环境光影中的昼夜调色，也可将光束、雾和漂浮雾团分别关到零。
+-- parameters=时段、自选或回退时刻、光束亮度 (%)、光束数、雾浓度 (%)、雾高 (%)、漂浮雾团 (%)、雾色、配色、风速
+-- tags=xc_ambience
 -- permissions=clock.local
+-- groups=mode|时刻,rays|光束和雾气
 
--- 随时段在世界里投下斜光，低处积雾，雾团错速飘动。可单独调整光束与雾层。
--- 操作 仅本机时间模式需要读取当前小时。拒绝时使用自选时刻。可以配合 Fog 昼夜调色，也可将光束、雾和漂浮雾团分别关到零。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "时段", 3, "黎明|正午|暮色|月夜|自选时间|本机时间"),

@@ -73,6 +73,44 @@ def check_roll(image, tilted, ratio=None):
         print("World and HUD", "tilted" if tilted else (ratio or "reset"), flush=True)
 
 
+def check_range(work, send, log):
+    from PIL import Image, ImageChops
+
+    def sample(name):
+        capture(work, send, log, name)
+        with Image.open(work / (name + ".png")) as image:
+            return image.convert("RGB")
+
+    def switch(command, status):
+        after = len(log())
+        send(command + " best.fps-fog")
+        def ready():
+            send("tw_list")
+            return "best.fps-fog | " + status in log()[after:]
+        wait_for(ready, "瓦片绘制范围 " + status)
+
+    def changed(a, b):
+        diff = ImageChops.difference(a, b).convert("L")
+        w, h = diff.size
+        left = diff.crop((0, h//5, w//4, 3*h//4))
+        right = diff.crop((3*w//4, h//5, w, 3*h//4))
+        return sum(left.histogram()[28:]) + sum(right.histogram()[28:])
+
+    send("cl_overlay_entities 100")
+    send("cl_showhud 0")
+    sample("range-initial")
+    small = sample("range-limited")
+    switch("tw_disable", "disabled")
+    full = sample("range-full")
+    switch("tw_enable", "active")
+    restored = sample("range-restored")
+    delta, noise = changed(small, full), changed(small, restored)
+    print("Range outer pixel changes", delta, "after restore", noise, flush=True)
+    if delta < 1500 or noise * 3 > delta:
+        raise AssertionError("主视角边缘没有出现可恢复的瓦片裁剪")
+    send("cl_showhud 1")
+
+
 def check_surfaces(work, send, log, event):
     from PIL import Image
 
@@ -125,12 +163,19 @@ def run(options):
         known = {p.read_bytes() for p in (ROOT / "teeweave/plugins/collection").rglob("*.luau")}
         # 临时测试目录先铺开已核对原始字节的脚本，再一次性准备授权样本。
         # 客户端仍须按摘要检查授权。twctl 的交互与授权撤回另有独立验证。
-        ids, policy = [], []
-        available = {"game.input", "game.control", "game.guard", "game.partner", "game.fire", "game.pointer",
+        ids, policy, blocked = [], [], set()
+        available = {"game.bind", "game.input", "game.control", "game.guard", "game.partner", "game.fire", "game.pointer",
                      "camera.control", "render.style", "sound.filter", "render.filter", "assets.skin", "clock.local",
                      "game.weapon", "chat.send", "chat.filter", "chat.respond", "chat.direct", "chat.drafts", "game.contacts",
                      "game.vote", "game.team", "game.practice", "game.dummy", "game.kill", "game.emote",
                      "profile.alias", "game.spectate", "game.rescue", "game.practice_move", "practice.assist"}
+        if options.follow:
+            if not grants:
+                raise ValueError("跟随测试只在显式 --grants 下运行")
+            # 将目录固定到本地保留的非监听端口，防止测试查询真实名单。
+            (work / "save/ddnet-serverlist-urls.cfg").write_text(
+                f"http://127.0.0.1:{guard.getsockname()[1]}/servers.json\n", encoding="ascii")
+            available.add("network.follow")
         if options.record:
             available.add("practice.observe")
         if auto_dummy:
@@ -150,6 +195,9 @@ def run(options):
             (mods / (name + ".luau")).write_bytes(script)
             policy.append(f"enabled:{name}=1")
             requested = re.search(r"^-- permissions=(.+)$", data, re.M)
+            required = re.search(r"^-- required=(.+)$", data, re.M)
+            if required and (not grants or not set(required[1].split(",")).issubset(available)):
+                blocked.add(name)
             if grants and requested:
                 digest = hashlib.sha256(script).hexdigest()
                 policy.extend(f"grant:{name}:{permission}={digest}" for permission in requested[1].split(",")
@@ -194,9 +242,21 @@ def run(options):
             if "qm.practice" not in ids or not grants:
                 raise ValueError("练习验证需要 qm.practice 和 --grants")
             env["TW_TEST_PRACTICE"] = "1"
+            shutil.copy2(Path(__file__).with_name("practice_consumer.luau"), mods)
+            shutil.copy2(ROOT / "teeweave/plugins/practice_feedback.luau", mods)
+            with (fixture_policy / "mods.ini").open("a", encoding="ascii") as fixture:
+                fixture.write("enabled:example.practice-feedback=1\n")
         print("Loaded", len(ids), flush=True)
         shutil.copy2(Path(__file__).with_name("scene_probe.luau"), mods)
         shutil.copy2(Path(__file__).with_name("collection_probe.luau"), mods)
+        if options.range:
+            if ids != ["best.fps-fog"] or not grants:
+                raise ValueError("裁剪验证仅加载 best.fps-fog，需要 --grants")
+            storage = work / "TeeWeave/storage"
+            storage.mkdir(exist_ok=True)
+            digest = hashlib.sha256((mods / "best.fps-fog.luau").read_bytes()).hexdigest()
+            settings = storage / f"mod-best.fps-fog-{digest}.dat"
+            settings.write_text("tw.options=" + b"tiles=1\npercent=35\n".hex() + "\n", encoding="ascii")
         if brush:
             if not grants or draft or practice or presses or partner or not {"qm.bounds","qm.ink"}.issubset(ids):
                 raise ValueError("画笔验证需要 qm.ink 和 qm.bounds 并启用 --grants")
@@ -223,7 +283,7 @@ def run(options):
             storage.mkdir(exist_ok=True)
             digest = hashlib.sha256((mods / "qm.practice.luau").read_bytes()).hexdigest()
             settings = storage / f"mod-qm.practice-{digest}.dat"
-            values = (b"share=2\n" if assist else b"") + (b"track=2\n" if recording == "shared" else b"")
+            values = (b"share=2\nnotify=2\n" if assist else b"") + (b"track=2\n" if recording == "shared" else b"")
             if values:
                 settings.write_text("tw.options=" + values.hex() + "\n", encoding="ascii")
         if assist:
@@ -278,7 +338,20 @@ def run(options):
                     send("tw_list")
                     event("test.advanced | disabled")
                     for name in ids:
-                        event(name + " | active")
+                        event(name + (" | missing required permissions" if name in blocked else " | active"))
+                    if options.range:
+                        check_range(work, send, log)
+                    if options.follow:
+                        for value in ("player 127", "follow Willow", "follow Cedar"):
+                            after = len(log())
+                            send("tw_text qm.follow " + value)
+                            event("未更改目标", after)
+                        send("tw_text qm.follow follow Nearby Tee")
+                        event("已选择目标")
+                        event("等待公开名单")
+                        send("tw_text qm.follow follow -")
+                        event("已停止跨服跟随")
+                        print("Follow rejected unavailable IDs and local names, waited without a list, cancelled", flush=True)
                     if mesh:
                         event("TW_MESH")
                     if roll:
@@ -412,7 +485,11 @@ def run(options):
                                 raise AssertionError(lines[-700:])
                             return tuple(map(int, result.groups()))
 
+                        event("example.practice-feedback | active")
+                        event("TW_STATUS 0" if assist else "TW_STATUS -1")
                         start = point("+tw_action qm.practice", "已进入本地练习")
+                        if assist:
+                            event("TW_STATUS 1")
                         if assist:
                             event("TW_SHARED_TEE")
                         if recording:
@@ -420,6 +497,10 @@ def run(options):
                         action("+tw_action qm.equip", "已选择练习武器")
                         action("tw_enable test.advanced", "TW_PRACTICE_NEUTRAL")
                         saved = point("+tw_action qm.save", "已存点")
+                        if assist:
+                            event("TW_SAVED")
+                        elif "TW_SAVED" in log() or "TW_STATUS 1" in log():
+                            raise AssertionError("unshared practice was disclosed")
                         capture(work, send, log, "practice")
                         if recording == "shared":
                             event("录制已满一秒")
@@ -450,7 +531,12 @@ def run(options):
                         elif recording:
                             if "已开始轨迹录制" in log() or list(storage.glob("mod-qm.recorder-*.dat")):
                                 raise AssertionError("未共享的练习被录制")
+                        exit_marker = len(log())
                         send("tw_practice_exit")
+                        if assist:
+                            event("TW_STATUS 0", exit_marker)
+                        elif "TW_SAVED" in log() or "TW_STATUS 1" in log():
+                            raise AssertionError("private save notification escaped")
                         if assist:
                             event("TW_SHARED_GONE")
                         send("tw_disable test.advanced")
@@ -504,7 +590,7 @@ def run(options):
         for config in (work / "save").rglob("*.cfg"):
             if "Willow临时".encode("utf-8") in config.read_bytes():
                 raise AssertionError("临时名字被持久化")
-    print("PASS", driver, len(ids), "independent ports, local world, dummy switch, reload", flush=True)
+    print("PASS", driver, len(ids) - len(blocked), "active,", len(blocked), "waiting for required permissions, local world, dummy switch, reload", flush=True)
 
 
 if __name__ == "__main__":
@@ -522,6 +608,8 @@ if __name__ == "__main__":
     parser.add_argument("--partner", action="store_true")
     parser.add_argument("--alias", action="store_true")
     parser.add_argument("--mesh", action="store_true")
+    parser.add_argument("--follow", action="store_true")
+    parser.add_argument("--range", action="store_true")
     parser.add_argument("--roll", action="store_true")
     parser.add_argument("--draft", action="store_true")
     parser.add_argument("--brush", action="store_true")

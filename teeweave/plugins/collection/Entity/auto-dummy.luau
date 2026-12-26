@@ -1,11 +1,16 @@
 -- id=entity.auto-dummy
 -- name=Entity 进服连接分身
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=游戏工具
+-- description=进入可操作状态后尝试连接一次分身，只连接当前服务器。手动断开后不自动重连。
+-- usage=只需授予 network.dummy。需要自动切回本体时再授权 game.dummy。
+-- parameters=进入后等待 (毫秒)、连接后控制
+-- tags=ec_auto_dummy_connect
 -- permissions=network.dummy,game.dummy
+-- required=network.dummy
+-- needs=stay|game.dummy
 
--- 进入可操作状态后尝试连接一次分身，只连接当前服务器。手动断开后不自动重连。
--- 操作 只需授予 network.dummy。需要自动切回本体时再授权 game.dummy。
 local o = weave.options
 local cfg = {
     delay = o.slider("delay", "进入后等待 (毫秒)", 1200, 100, 10000),

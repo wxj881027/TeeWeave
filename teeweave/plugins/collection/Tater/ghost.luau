@@ -1,11 +1,15 @@
 -- id=tater.ghost
 -- name=Tater 快照残影
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=将服务器快照位置与当前渲染位置叠放，可使用圆圈或已加载皮肤。可选择强调服务器位置。
+-- usage=仅在强调服务器位置时需要允许 render.style。只比较画面与可见快照，不改变原版预测。
+-- parameters=角色范围、残影外形、强调位置、冻结时、残影不透明度 (%)、位移连线、配色
+-- tags=tc_show_others_ghosts
 -- permissions=render.style
+-- needs=swap|render.style
 
--- 将服务器快照位置与当前渲染位置叠放，可使用圆圈或已加载皮肤。可选择强调服务器位置。
--- 操作 仅在强调服务器位置时需要允许 render.style。只比较画面与可见快照，不改变原版预测。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 3, "自己|本体和分身|所有人|其他玩家"),

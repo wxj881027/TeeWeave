@@ -1,11 +1,16 @@
 -- id=waesta.hammer
 -- name=Waesta 近身锤击
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.fire,game.control
+-- category=输入控制
+-- description=按住时，对当前朝向可锤到的队友请求锤击。默认只对冻结角色生效，可选自动朝向。
+-- usage=给「按住近身锤击」绑定空闲键。需手持锤。默认保留手动方向，开启转向目标会改变本次瞄准输入。
+-- parameters=目标角色、瞄准方式、挥锤间隔 (Tick)、中心距离上限
+-- tags=wc_auto_hammer
+-- permissions=game.input,game.fire,game.control,game.bind
+-- required=game.input,game.fire,game.control,game.bind
+-- actions=waesta.hammer|按住近身锤击
 
--- 按住时，对当前朝向可锤到的队友请求锤击。默认只对冻结角色生效，可选自动朝向。
--- 操作 绑定 +tw_action waesta.hammer。需手持锤。默认保留手动方向，开启转向目标会改变本次瞄准输入。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "目标角色", 1, "仅冻结|全部同队|仅另一角色"),
@@ -15,6 +20,7 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.fire") then print("等待授权 game.fire") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
@@ -25,8 +31,9 @@ end
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.hammer" then held = down end
 end)
 

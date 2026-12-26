@@ -1,11 +1,17 @@
 -- id=qm.ink
 -- name=Qm 地图画笔
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input
+-- category=游戏工具
+-- description=直接在地图背景画路线、擦除整笔或撤销。可用插件私有空间按地图内容自动存取。
+-- usage=给绘制、擦除和撤销等动作分别绑定空闲键。双击清空本图，自动保存模式在收笔时保存，也可手动保存和读取。只使用插件私有空间，淡出按本次加载后的时间计算。
+-- parameters=笔宽、配色、不透明度 (%)、最小点间距、吸附到格点、擦除半径、保留秒数 (0 永久)、最多线段数、保存方式
+-- tags=qm_bg_draw_width
+-- permissions=game.input,game.bind
+-- required=game.input,game.bind
+-- actions=qm.draw|按住绘制,qm.erase|按住擦除,qm.undo|撤销,qm.clear|双击清空本图,qm.ink-save|保存本图,qm.ink-load|读取本图
+-- groups=width|笔触,gap|采样和擦除,life|保留和保存
 
--- 直接在地图背景画路线、擦除整笔或撤销。可用插件私有空间按地图内容自动存取。
--- 操作 分别绑定 +tw_action qm.draw、+tw_action qm.erase、+tw_action qm.undo。双按 qm.clear 清空本图。qm.ink-save 和 qm.ink-load 用于手动存取。只保存到插件私有空间，自动模式在收笔时保存。淡出按本次加载后的时间计算，不读写外部 CSV。
 local o = weave.options
 local cfg = {
     width = o.slider("width", "笔宽", 5, 1, 50),
@@ -20,6 +26,7 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 
 local d = weave.draw
 local batch = {}
@@ -90,6 +97,7 @@ weave.on("game.map_ready",function()
     if cfg.persist==1 then load() end
 end)
 weave.on("control.lost",finish)
+weave.on("game.binding_lost",finish)
 local function remove(id)
     local n=0
     for _,s in ipairs(lines) do
@@ -98,7 +106,7 @@ local function remove(id)
     for i=#lines,n+1,-1 do lines[i]=nil end
     dirty=true
 end
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key=="qm.draw" or key=="qm.erase" then
         if down then
             finish()

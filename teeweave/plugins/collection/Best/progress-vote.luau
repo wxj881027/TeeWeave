@@ -1,11 +1,15 @@
 -- id=best.progress-vote
 -- name=Best 按地图进度投票
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=游戏工具
+-- description=分批从起点和终点计算两张距离图。正在跑图且达到设定进度时，才按选择参与换图投票。
+-- usage=默认跳过未知发起人，0.6 经常没有发起人信息。进度用静态邻接和普通传送口估计，不考虑玩家配合和动态门。超过 80 万格、起终点缺失、路径未算完或明显偏离时不投票。
+-- parameters=最低进度 (%)、投票、未知发起人、随机地图、冻结区、允许绕行 (%)、每帧处理格数
+-- tags=bc_auto_vote_use_progress
 -- permissions=game.vote,game.contacts
+-- required=game.vote,game.contacts
 
--- 分批从起点和终点计算两张距离图。正在跑图且达到设定进度时，才按选择参与换图投票。
--- 操作 默认跳过未知发起人，0.6 经常没有发起人信息。进度用静态邻接和普通传送口估计，不考虑玩家配合和动态门。超过 80 万格、起终点缺失、路径未算完或明显偏离时不投票。
 local o = weave.options
 local cfg = {
     minimum = o.slider("minimum", "最低进度 (%)", 50, 1, 100),

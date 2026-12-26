@@ -1,9 +1,15 @@
 -- id=mod.center
 -- name=插件中心
--- version=1.0.0
+-- version=1.1.0
+-- category=插件管理
+-- description=用双栏面板浏览插件、筛选状态、切换开关并调整效果参数。
+-- usage=授权后接管插件页。点「使用与按键」进入完整说明和按键设置，点上方「内置管理」可随时返回客户端页面。
+-- tags=插件中心 管理 搜索 设置
+-- author=TeeWeave
 -- default=0
 -- replaces=manager
 -- permissions=ui.manager
+-- required=ui.manager
 
 -- 权限由原版管理页授予。未授权时不接管页面，也不在后台收集插件信息。
 if not weave.allowed("ui.manager") then return end
@@ -286,7 +292,9 @@ local function detail(x, w, h, states, wheel, feedback)
     local name = m.field(selected, "name")
     local lang, version = m.field(selected, "runtime"), m.field(selected, "version")
     local deps = m.field(selected, "requires")
-    local status = if zh then {"已关闭", "运行中", "已停止", "重启生效", "重启停用"} else {"Off", "Running", "Stopped", "Pending", "Until restart"}
+    local summary = m.field(selected, "description")
+    local review = not direct and not on and (info[5] > 0 or lang == "DLL")
+    local status = if zh then {"已关闭", "运行中", "待处理", "重启生效", "重启停用"} else {"Off", "Running", "Needs setup", "Pending", "Until restart"}
     local stateInk = if state == 1 then accent elseif state == 0 then soft else amber
     icon(selectedId, left, 19, 45)
     local titleW = room - 58 - 133
@@ -303,13 +311,17 @@ local function detail(x, w, h, states, wheel, feedback)
         text(right - 57 - width(13, label), 34, 13, label, stateInk)
         if hit("toggle", right - 53, 21, 60, 40) then request("toggle") end
     else
-        if button("review", right - 110, 28, 110, tr("在原版中管理", "Manage in host"), false) then request("details") end
+        local caption = if review then tr("启用并确认", "Review access") else tr("使用与按键", "Setup & keys")
+        if button("review", right - 110, 28, 110, caption, review) then request(if review then "review" else "details") end
     end
-    rect(left, 81, room, 1, raised, 0)
+    if summary ~= "" then
+        text(left, 74, 13, fit(13, summary, room), body)
+    end
+    rect(left, 98, room, 1, raised, 0)
     if detailReveal == 1 then return end
     local foot = h - 50
     rect(left, foot, room, 1, raised, 0)
-    if button("details", right - 104, foot + 12, 104, tr("详情与权限", "Details"), false) then request("details") end
+    if button("details", right - 104, foot + 12, 104, tr("使用与按键", "Setup & keys"), false) then request("details") end
     local tip = if deps ~= "" then tr("依赖  ", "Requires  ") .. deps
         elseif not direct then status[state + 1] .. "   ·   " .. tr("由客户端确认开关", "Confirm changes in host")
         elseif count > 0 then tr("修改后自动保存", "Changes are saved automatically")
@@ -320,9 +332,9 @@ local function detail(x, w, h, states, wheel, feedback)
         local title, desc, action
         if not on then
             title, desc = tr("插件已关闭", "Mod disabled"), tr("启用后可以使用插件提供的功能和参数。", "Enable the mod to load its features and options.")
-            action = if direct then "toggle" else "details"
+            action = if direct then "toggle" elseif review then "review" else "details"
         elseif state ~= 1 then
-            title, desc, action = status[state + 1], tr("在原版管理页查看依赖和状态。", "Check status and dependencies in the host."), "details"
+            title, desc, action = status[state + 1], tr("进入内置管理页查看按键、依赖和状态。", "Check keys and dependencies in the host."), "details"
         elseif custom then
             title, desc, action = tr("自定义选项", "Custom options"), tr("这个插件提供了独立的参数面板。", "This mod provides a custom settings panel."), "custom"
         else
@@ -332,25 +344,25 @@ local function detail(x, w, h, states, wheel, feedback)
         center(cx, cy - 20, 19, title, white)
         center(cx, cy + 11, 14, fit(14, desc, room), soft)
         if action then
-            local label = if action == "toggle" then tr("启用插件", "Enable") elseif action == "custom" then tr("打开选项", "Open options") else tr("查看详情", "Show details")
+            local label = if action == "toggle" or action == "review" then tr("启用插件", "Enable") elseif action == "custom" then tr("打开选项", "Open options") else tr("查看详情", "Show details")
             if button("empty", cx - 62, cy + 43, 124, label, true) then request(action) end
         end
         return
     end
 
-    local top = 130
+    local top = 143
     local visible = math.max(1, math.floor((foot - top - 3) / 35))
     local rowH = math.min(48, (foot - top - 3) / math.min(count, visible))
-    text(left, 98, 16, tr("效果参数", "Settings"), white)
-    if button("reset", right - 84, 94, 84, tr("恢复默认", "Reset"), false) then request("reset") end
-    if custom and button("custom", right - 175, 94, 83, tr("自定义", "Custom"), false) then request("custom") end
+    text(left, 111, 16, tr("效果参数", "Settings"), white)
+    if button("reset", right - 84, 107, 84, tr("恢复默认", "Reset"), false) then request("reset") end
+    if custom and button("custom", right - 175, 107, 83, tr("自定义", "Custom"), false) then request("custom") end
     if count > visible then
         local px = right - (if custom then 275 else 186)
         if near(x, 80, w, foot - 80) then firstOption -= wheel end
-        if arrow("earlier", px, 95, -1) then firstOption -= visible end
-        if arrow("later", px + 65, 95, 1) then firstOption += visible end
+        if arrow("earlier", px, 108, -1) then firstOption -= visible end
+        if arrow("later", px + 65, 108, 1) then firstOption += visible end
         firstOption = math.clamp(firstOption, 1, count - visible + 1)
-        center(px + 44, 107, 11, tostring(firstOption) .. "/" .. count, soft)
+        center(px + 44, 120, 11, tostring(firstOption) .. "/" .. count, soft)
     else firstOption = 1 end
     for j = 0, math.min(count - firstOption, visible - 1, (detailReveal - 2) * 3 - 1) do
         local y = top + rowH * j

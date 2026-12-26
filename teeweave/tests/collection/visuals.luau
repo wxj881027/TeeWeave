@@ -20,16 +20,16 @@ do
 end
 
 do
-    local f = scenario("Qm/tune-zones",{form=2})
+    local f = scenario("Qm/zones",{tune_form=2})
     f.bounds={0,0,400,240}
     f.zones[3]={[2]={[2]=1,[3]=1,[4]=2}}
     local g = draw(f,"world.after_background")
     assert(#g==10*6) -- 同一区域邻接边不应重复画出来
     local tint=g[6]
     assert(g[#g]~=tint)
-    f.change("zone",1)
+    f.change("tune_zone",1)
     assert(#draw(f,"world.after_background")==6*6)
-    f.change("form",3)
+    f.change("tune_form",3)
     g=draw(f,"world.after_background")
     assert(#g==12 and g[3]==32 and g[4]==32 and g[6]==g[12])
     f.emit("session.reset")
@@ -52,7 +52,7 @@ do
 end
 
 do
-    local f = scenario("Qm/trajectory")
+    local f = scenario("Qm/geometry", {body_on=2,area_on=2})
     f.me[8]=0
     assert(#draw(f)==0)
     f.me[8]=1
@@ -62,7 +62,7 @@ do
     end
     local g=draw(f)
     assert(#g>6 and g[1]==99 and math.abs(g[3]-28.35)<0.01)
-    f.change("gun",2)
+    f.change("line_gun",2)
     assert(#draw(f)==0)
     f.me[8]=4
     local calls=0
@@ -147,13 +147,13 @@ do
     local f = scenario("Qm/practice",nil,denied)
     local queried = 0
     f.weave.practice.active=function() queried+=1 return false end
-    f.emit("game.action","arghena.right",true)
-    f.emit("game.action","qm.practice",false)
+    f.emit("game.binding","arghena.right",true)
+    f.emit("game.binding","qm.practice",false)
     denied["game.practice"]=true
-    f.emit("game.action","qm.practice",true)
+    f.emit("game.binding","qm.practice",true)
     assert(queried==0)
     denied["game.practice"]=false
-    f.emit("game.action","qm.practice",true)
+    f.emit("game.binding","qm.practice",true)
     assert(queried==1 and f.calls.practice_begin[1]==false)
 end
 
@@ -208,13 +208,13 @@ end
 
 -- 描边、渐变和表情来自各自的授权；未授权的脚本不会提交外观请求。
 do
-    local f=scenario("Qm/skin-outline")
+    local f=scenario("Qm/appearance")
     f.emit("render.players")
     assert(f.calls.outline[1]==5 and f.calls.outline[2]==f.calls.outline[3] and f.calls.outline[5]==2.5)
-    f.change("width",42)
+    f.change("edge_width",42)
     f.emit("render.players")
     assert(f.calls.outline[5]==4.2)
-    local off=scenario("Qm/skin-outline",nil,{["render.style"]=true})
+    local off=scenario("Qm/appearance",nil,{["render.style"]=true})
     off.emit("render.players")
     assert(not off.calls.outline)
 end
@@ -230,7 +230,7 @@ do
 end
 
 do
-    local f=scenario("Arghena/eye-blend",{duration=200,close=40,stay=20})
+    local f=scenario("Arghena/animation",{eyes_duration=200,eyes_close=40,eyes_stay=20})
     f.emit("render.players")
     assert(not f.calls.set)
     f.expression=2
@@ -461,13 +461,13 @@ do
 end
 
 do
-    local f=scenario("Arghena/mirror")
+    local f=scenario("Arghena/animation")
     f.clock[5]=3
     f.add(3)[6]=math.pi
     f.add(8)[6]=math.pi
     f.emit("render.players")
     assert(#f.actions==1 and f.calls.set[1]==3 and f.calls.set[2]=="flip_body" and f.calls.set[3]==1)
-    f.change("dummy",2)
+    f.change("mirror_dummy",2)
     f.controls={0,0,0,0,-10,15}
     f.emit("render.players")
     assert(#f.actions==2 and f.calls.set[1]==5)
@@ -502,4 +502,124 @@ do
     f.change("spec",2)
     f.emit("camera.update",0,0,1,true,0.01)
     assert(not f.calls.aspect)
+end
+
+do
+    local f = scenario("Best/quiet",{other_hammer=2,other_airjump=2})
+    f.emit("sound.filters")
+    assert(#f.actions == 1 and f.calls.mute[1] == "other_hook")
+    local g = scenario("Rushie/gun-volume")
+    g.emit("sound.filters")
+    assert(#g.actions == 1 and g.calls.gain[1] == "gun" and g.calls.gain[2] == 0.5)
+    g.change("gun",100)
+    g.emit("sound.filters")
+    assert(#g.actions == 1)
+    local m = scenario("Qm/focus",{gun=2,map=1})
+    m.emit("sound.filters")
+    assert(#m.actions == 1 and m.calls.mute[1]=="map")
+end
+
+do
+    local f = scenario("Qm/hook-guide",{when=4,highlight=3})
+    f.emit("world.after_foreground")
+    assert(#f.geometry==0)
+    f.hookLine={[0]=true}
+    f.emit("options.text","pressed","miss=1278FF|tip=000000")
+    f.emit("world.after_foreground")
+    assert(math.floor(f.geometry[6]/256)==0x1278FF)
+    assert(math.floor(f.geometry[12]/256)==0)
+    f.emit("options.text","pressed","miss=001122|bad=FFFFFF")
+    table.clear(f.geometry)
+    f.emit("world.after_foreground")
+    assert(math.floor(f.geometry[6]/256)==0x1278FF)
+    local blind = scenario("Qm/hook-guide",{}, {["game.input"]=true})
+    blind.hookLine={[0]=true}
+    blind.emit("world.after_foreground")
+    assert(math.floor(blind.geometry[6]/256)==0xFF4968)
+end
+
+do
+    local function draw(f,x)
+        f.pointer={x,64}
+        f.emit("frame",.02)
+        f.emit("world.after_names")
+    end
+    local f = scenario("Best/cursor")
+    draw(f,110)
+    f.me[2]+=10
+    draw(f,120)
+    assert(not f.calls.icon)
+    draw(f,150)
+    assert(f.calls.icon[1]==2 and f.calls.icon[3]==120)
+    f.emit("control.lost")
+    table.clear(f.actions)
+    draw(f,235)
+    assert(#f.actions==0)
+
+    f=scenario("Arghena/cursor-trail",{mode=2,distance=40,relative=2})
+    draw(f,100)
+    draw(f,175)
+    assert(#f.vertices==12 and f.vertices[1]==175 and f.vertices[4]==135)
+    f.emit("session.reset")
+    table.clear(f.vertices)
+    draw(f,205)
+    assert(#f.vertices==0)
+end
+
+do
+    local f=scenario("Best/fps-fog",{players=2,items=2,particles=2,tiles=1})
+    f.emit("render.filters")
+    assert(#f.actions==1 and f.calls.range[1]=="tiles" and f.calls.range[2]==1 and f.calls.range[3]==.7)
+    f.change("mode",1)
+    f.change("radius",12)
+    f.change("outline",1)
+    f.emit("render.filters")
+    assert(f.calls.range[2]==0 and f.calls.range[3]==384)
+    f.emit("world.after_foreground")
+    assert(#f.geometry==24 and f.geometry[2]==0 and math.abs(f.geometry[3]-768)<1)
+end
+
+do
+    local f = scenario("Tater/look", {cycle_on = 1, cycle_tee = 1, feet_on = 1, tiny_on = 1})
+    f.me[8], f.me[16] = 3, 180
+    f.emit("render.players")
+    local fields = {}
+    for _, call in ipairs(f.actions) do
+        assert(not fields[call[3]], "每个角色的同一属性只能写入一次")
+        fields[call[3]] = call[4]
+    end
+    assert(fields.sprite == 5 and fields.feet == 0xFFFFFFFF and fields.size < 64)
+    f.change("blade_on", 2)
+    table.clear(f.actions)
+    f.emit("render.players")
+    assert(f.actions[1][3] == "sprite" and f.actions[1][4] == 1)
+end
+do
+    local f = scenario("Qm/weapon-motion", {flip_chance = 100})
+    f.emit("render.players")
+    f.me[8] = 3
+    f.emit("render.players")
+    table.clear(f.actions)
+    f.me[9] = 101
+    f.emit("frame", 0.02)
+    f.emit("render.players")
+    local written = {}
+    for _, call in ipairs(f.actions) do
+        assert(not written[call[3]])
+        written[call[3]] = true
+    end
+    assert(written.weapon_x and written.weapon_y and written.rotation)
+end
+
+do
+    local f = scenario("Qm/zones", {danger_death = 75, tune_form = 3})
+    f.bounds = {0, 0, 400, 240}
+    f.zones[0] = {[2]={[2]=2}}
+    f.zones[3] = {[2]={[2]=1}}
+    local tint = draw(f, "world.after_background")[6]
+    assert(tint and draw(f)[6] ~= tint)
+    f.change("danger_on", 2)
+    assert(#draw(f) == 0 and draw(f, "world.after_background")[6] == tint)
+    f.change("tune_on", 2)
+    assert(next(f.cache) == nil)
 end

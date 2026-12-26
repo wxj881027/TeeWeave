@@ -1,11 +1,14 @@
 -- id=arghena.rescue
 -- name=Arghena 练习落点自救
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=练习与保护
+-- description=练习中冻结后从附近可达的地面寻找落点。找不到地面时，可在上方留出下落空间。
+-- usage=两项权限按场景选授。本地需要 Qm 本地练习开启自救协作。服务器只向已有练习队请求 /tpxy。未解冻前仅尝试一次，候选位置不模拟移动门和其他角色。
+-- parameters=作用场景、等待时间 (ms)、水平搜索 (格)、向上搜索 (格)、空中候选、脚下净空 (格)、落点圆环 (%)、配色
+-- tags=tc_spec_auto_rescue
 -- permissions=practice.assist,game.practice_move
 
--- 练习中冻结后从附近可达的地面寻找落点。找不到地面时，可在上方留出下落空间。
--- 操作 两项权限按场景选授。本地需要 Qm 本地练习开启自救协作。服务器只向已有练习队请求 /tpxy。未解冻前仅尝试一次，候选位置不模拟移动门和其他角色。
 local o = weave.options
 local cfg = {
     place = o.choice("place", "作用场景", 1, "按授权自动|仅本地练习|仅服务器练习"),

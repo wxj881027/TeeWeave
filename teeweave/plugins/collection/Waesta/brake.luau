@@ -1,11 +1,16 @@
 -- id=waesta.brake
 -- name=Waesta 急停与反甩
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.control
+-- category=输入控制
+-- description=按住动作键并松开方向时，根据地面和空中加速度反向制动。可切换到只处理高速横向甩出的模式。
+-- usage=给「按住急停」绑定空闲键。没有物理改写，实际制动受地图调参和外力影响。
+-- parameters=控制方式、高速阈值、停止阈值 (百分之一)、高速时收钩
+-- tags=wc_fast_stop
+-- permissions=game.input,game.control,game.bind
+-- required=game.input,game.control,game.bind
+-- actions=waesta.brake|按住急停
 
--- 按住动作键并松开方向时，根据地面和空中加速度反向制动。可切换到只处理高速横向甩出的模式。
--- 操作 绑定 +tw_action waesta.brake。没有物理改写，实际制动受地图调参和外力影响。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "控制方式", 1, "急停|高速制动|高速归零"),
@@ -15,13 +20,15 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.brake" then held = down end
 end)
 

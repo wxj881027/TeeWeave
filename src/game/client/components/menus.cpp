@@ -1174,6 +1174,11 @@ void CMenus::Render()
 
 void CMenus::RenderPopupFullscreen(CUIRect Screen)
 {
+	if(m_Popup == POPUP_TEEWEAVE)
+	{
+		RenderTeeWeavePopup(Screen);
+		return;
+	}
 	char aBuf[1536];
 	const char *pTitle = "";
 	const char *pExtraText = "";
@@ -2273,6 +2278,8 @@ void CMenus::SetActive(bool Active)
 {
 	if(Active != m_MenuActive)
 	{
+		if(!Active)
+			CloseTeeWeaveEditor();
 		Ui()->SetHotItem(nullptr);
 		Ui()->SetActiveItem(nullptr);
 	}

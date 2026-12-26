@@ -29,7 +29,7 @@ CModPage::CModPage(CPlatform &Platform) :
 	Platform.Event("manager.replace", "number,number,number,number,bool,bool,bool,number,bool,number,numbers,numbers,string,string",
 		"ui.manager", "Selected manager page: width, height, x, y, click, held, release, wheel, Chinese, dt, matching row IDs, all states (0 off/1 running/2 stopped/3 pending/4 until restart), focus ID, feedback. Return true to present.");
 	Platform.Register("manager.field", "number,string->string", "ui.manager",
-		"Manager only. 1-based row and id, name, runtime, version or requires. No paths, storage, grants or private errors.",
+		"Manager only. 1-based row and id, name, runtime, version, description, usage, parameters, category, author, tags or requires. No paths, storage, grants or private errors.",
 		[](void *pUser, const TwCall *pCall) {
 			auto &Page = *static_cast<CModPage *>(pUser);
 			const auto *pMod = Page.Row(pCall);
@@ -82,7 +82,7 @@ CModPage::CModPage(CPlatform &Platform) :
 			return TwString(Item.m_vChoices[size_t(Choice) - 1].c_str());
 		}, this);
 	Platform.Register("manager.request", "number,string,number,number->bool", "ui.manager",
-		"Manager only. Row, action (toggle/set/reset/custom/details), option and value (0 when unused). At most one request per physical release. Committed after a successful page callback.",
+		"Manager only. Row, action (toggle/set/reset/custom/details/review), option and value (0 when unused). Review only opens the host consent dialog. At most one request per physical release. Committed after a successful page callback.",
 		[](void *pUser, const TwCall *pCall) {
 			auto &Page = *static_cast<CModPage *>(pUser);
 			const auto *pMod = Page.Row(pCall);
@@ -144,6 +144,18 @@ TwValue CModPage::Field(const SMod &Mod, std::string_view Key)
 		return TwString(Mod.m_Id.c_str());
 	if(Key == "name")
 		return TwString(Mod.m_Name.c_str());
+	if(Key == "description")
+		return TwString(Mod.m_Description.c_str());
+	if(Key == "parameters")
+		return TwString(Mod.m_Parameters.c_str());
+	if(Key == "usage")
+		return TwString(Mod.m_Usage.c_str());
+	if(Key == "author")
+		return TwString(Mod.m_Author.c_str());
+	if(Key == "tags")
+		return TwString(Mod.m_Tags.c_str());
+	if(Key == "category")
+		return TwString(Mod.m_Category.c_str());
 	if(Key == "version")
 		return TwString(Mod.m_Version.c_str());
 	if(Key == "runtime")
@@ -183,6 +195,8 @@ TwValue CModPage::Request(const SMod &Mod, const TwValue *p)
 	const auto Options = m_Platform.Options(Mod.m_Id);
 	if(Cmd == "toggle" && CanToggle(Mod))
 		Next.m_Type = EAction::TOGGLE;
+	else if(Cmd == "review" && Mod.m_Valid && (!Mod.m_vPermissions.empty() || Mod.m_Native))
+		Next.m_Type = EAction::REVIEW;
 	else if(Cmd == "details")
 		Next.m_Type = EAction::DETAILS;
 	else if(Cmd == "custom" && m_Platform.Listening("settings.draw", Mod.m_Id))
@@ -193,7 +207,7 @@ TwValue CModPage::Request(const SMod &Mod, const TwValue *p)
 	{
 		const auto &Option = Options[size_t(p[2].number) - 1];
 		const double Value = p[3].number;
-		if(!(Value >= Option.m_Min && Value <= Option.m_Max && std::trunc(Value) == Value))
+		if(!Option.Available(Mod) || !(Value >= Option.m_Min && Value <= Option.m_Max && std::trunc(Value) == Value))
 			return TwBool(false);
 		Next.m_Type = EAction::SET;
 		Next.m_Key = Option.m_Key;

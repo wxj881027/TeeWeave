@@ -1,10 +1,14 @@
 -- id=qm.stylized-trail
 -- name=Qm 风格拖尾
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=按移动距离排布漫画笔锋、魔法双带、像素格、极光、墨迹、烈焰、星尘或黑闪，支持多角色。
+-- usage=每秒采样 60 次。瞬移、死亡和换图时断开轨迹。多人同时拖尾时降低每人的绘制密度。
+-- parameters=角色范围、风格、漫画与魔法、颜色来源、配色、采样长度、宽度、末端收尖、末端渐隐、不透明度 (%)、像素格边长、点缀间隔
+-- tags=qm_tee_trail_style
+-- groups=scope|范围和样式,length|尺寸和淡出,cell|细节
 
--- 按移动距离排布漫画笔锋、魔法双带、像素格、极光、墨迹、烈焰、星尘或黑闪，支持多角色。
--- 操作 每秒采样 60 次。瞬移、死亡和换图时断开轨迹。多人同时拖尾时降低每人的绘制密度。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

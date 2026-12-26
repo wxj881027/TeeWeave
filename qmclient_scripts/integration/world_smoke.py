@@ -23,12 +23,14 @@ def install_advanced(build, work, env):
     build_id = (build / "teeweave/generated/build-id.txt").read_text().strip()
     dll = build / "teeweave/TwAdvancedFixture.dll"
     shutil.copy2(dll, advanced)
-    permissions = "permissions=game.input\n" if any(env.get(k) == "1" for k in ("TW_TEST_PARTNER", "TW_TEST_PRESSES", "TW_TEST_BRUSH")) else ""
+    permissions = "permissions=game.input,game.bind\n" if any(env.get(k) == "1" for k in ("TW_TEST_PARTNER", "TW_TEST_PRESSES", "TW_TEST_BRUSH")) else ""
     (advanced / "manifest.ini").write_text(
         f"id=test.advanced\nlibrary={dll.name}\nbuild={build_id}\ndefault=0\n{permissions}", encoding="ascii")
     if permissions:
-        subprocess.run([work / "twctl.exe", "grant", "test.advanced", "game.input"], cwd=work, env=env,
-                       check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        # 夹具在自己的帧回调中模拟玩家按下 +tw_action，调用链也要具备动作权限。
+        for flag in ("game.input", "game.bind"):
+            subprocess.run([work / "twctl.exe", "grant", "test.advanced", flag], cwd=work, env=env,
+                           check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
     subprocess.run([work / "twctl.exe", "trust", "test.advanced", hashlib.sha256(dll.read_bytes()).hexdigest()],
                    cwd=work, env=env, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
 

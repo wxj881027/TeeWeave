@@ -1,10 +1,15 @@
 -- id=best.hammer-slash
 -- name=Best 锤击弧光
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=抡锤时按角色瞄准方向画一段有宽度变化的弧光。
+-- usage=选择角色范围后挥锤，半径和厚度决定弧光大小。默认保留原版粒子，隐藏它们需额外授权过滤特效。
+-- parameters=原版锤击粒子、半径、厚度、持续毫秒、对象、配色
+-- tags=bc_hammer_slash
 -- permissions=render.filter
+-- needs=original|render.filter
 
--- 抡锤时按角色瞄准方向画一段有宽度变化的弧光。
 local o = weave.options
 local cfg = {
     original = o.choice("original", "原版锤击粒子", 1, "保留|隐藏"),

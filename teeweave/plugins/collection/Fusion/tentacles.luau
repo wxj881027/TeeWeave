@@ -1,11 +1,14 @@
 -- id=fusion.tentacles
 -- name=Fusion 随动触须
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=触须在静止时缓慢摆动，移动时向身后聚拢，出钩时其中一根延伸到钩尖。
+-- usage=隐藏原绳需要额外授权，未授权时保留原绳。
+-- parameters=生效角色、触须数量、长度、根部宽度、移动摆速 (%)、静止摆速 (%)、钩索联动、不透明度 (%)、配色
+-- tags=fc_tentacles
 -- permissions=render.style
 
--- 触须在静止时缓慢摆动，移动时向身后聚拢，出钩时其中一根延伸到钩尖。
--- 操作 隐藏原绳需要额外授权，未授权时保留原绳。
 local o = weave.options
 local cfg = {
     duo = o.choice("duo", "生效角色", 1, "当前控制|本体和分身"),

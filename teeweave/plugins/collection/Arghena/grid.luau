@@ -1,9 +1,13 @@
 -- id=arghena.grid
 -- name=Arghena 地图碰撞网格
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=地图
+-- description=按 32 个世界单位对齐瓷砖，支持粗分区、范围半径和边界线。
+-- usage=先选择围绕角色或覆盖视野。前者可调附近格数，粗线间隔控制每隔几格画一条粗线。
+-- parameters=绘制范围、附近格数、粗线间隔、边线宽度 (十分之一)、不透明度 (%)、配色
+-- tags=tc_f3_tile_grid
 
--- 按 32 个世界单位对齐瓷砖，支持粗分区、范围半径和边界线。
 local o = weave.options
 local cfg = {
     zone = o.choice("zone", "绘制范围", 1, "角色周围|视野"),

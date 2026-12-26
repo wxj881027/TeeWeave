@@ -7,9 +7,10 @@
 namespace tw
 {
 // 实例加载结束后，字段顺序和控件身份固定。选项值始终属于当前 Mod。
+struct SMod;
 struct SOption
 {
-	static constexpr int MAX_OPTIONS = 32;
+	static constexpr int MAX_OPTIONS = 128;
 
 	std::string m_Key;
 	std::string m_Label;
@@ -18,6 +19,7 @@ struct SOption
 	int m_Max;
 	int m_Default;
 	int m_Value;
+	bool Available(const SMod &Mod) const;
 };
 }
 

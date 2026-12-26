@@ -9,6 +9,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/bridge.h>
 #include <game/client/components/effects.h>
 #include <game/client/gameclient.h>
 #include <game/client/laser_data.h>
@@ -479,6 +480,8 @@ void CItems::OnRender()
 	auto &aSwitchers = GameClient()->Switchers();
 
 	CScreenRect ScreenRectLaser = Graphics()->GetScreen();
+	const auto &Range = GameClient()->m_pTeeWeave->Range(tw::CBridge::ERange::ITEMS);
+	Range.Apply(ScreenRectLaser);
 	CScreenRect ScreenRectProjectile = ScreenRectLaser;
 	CScreenRect ScreenRectPickup = ScreenRectLaser;
 
@@ -533,7 +536,8 @@ void CItems::OnRender()
 						CNetObj_Pickup Data, Prev;
 						pPickup->FillInfo(&Data);
 						pPrev->FillInfo(&Prev);
-						RenderPickup(&Prev, &Data, true, pPickup->Flags());
+						if(Range == CRenderRange{} || ScreenRectPickup.Inside(vec2(Data.m_X, Data.m_Y)))
+							RenderPickup(&Prev, &Data, true, pPickup->Flags());
 					}
 				}
 			}

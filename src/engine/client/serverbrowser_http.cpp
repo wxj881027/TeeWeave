@@ -25,6 +25,13 @@
 
 using namespace std::chrono_literals;
 
+static const char *DEFAULT_SERVERLIST_URLS[] = {
+	"https://master1.ddnet.org/ddnet/15/servers.json",
+	"https://master2.ddnet.org/ddnet/15/servers.json",
+	"https://master3.ddnet.org/ddnet/15/servers.json",
+	"https://master4.ddnet.org/ddnet/15/servers.json",
+};
+
 static int SanitizeAge(std::optional<int64_t> Age)
 {
 	// A year is of course pi*10**7 seconds.
@@ -322,6 +329,8 @@ public:
 	bool IsRefreshing() const override { return m_State != STATE_DONE && m_State != STATE_NO_MASTER; }
 	bool IsError() const override { return m_State == STATE_NO_MASTER; }
 	void Refresh() override;
+	unsigned Generation() const override { return m_Generation; }
+	bool RecentPublicList() const override { return m_RecentPublicList; }
 	bool GetBestUrl(const char **pBestUrl) const override { return m_pChooseMaster->GetBestUrl(pBestUrl); }
 
 	int NumServers() const override
@@ -348,6 +357,9 @@ private:
 	IHttp *m_pHttp;
 
 	int m_State = STATE_WANTREFRESH;
+	unsigned m_Generation = 0;
+	bool m_RecentPublicList = false;
+	bool m_OfficialSource = false;
 	std::shared_ptr<IHttpRequest> m_pGetServers;
 	std::unique_ptr<CChooseMaster> m_pChooseMaster;
 
@@ -390,6 +402,10 @@ void CServerBrowserHttp::Update()
 			}
 			return;
 		}
+		m_OfficialSource = false;
+		for(const char *pUrl : DEFAULT_SERVERLIST_URLS)
+			if(str_comp(pBestUrl, pUrl) == 0)
+				m_OfficialSource = true;
 		m_pGetServers = HttpGet(pBestUrl);
 		// 10 seconds connection timeout, lower than 8KB/s for 10 seconds to fail.
 		m_pGetServers->Timeout(CTimeout{10000, 0, 8000, 10});
@@ -411,6 +427,9 @@ void CServerBrowserHttp::Update()
 		Success = Success && pJson;
 		Success = Success && !Parse(pJson, &m_vServers);
 		json_value_free(pJson);
+		// 失败时浏览器可继续显示缓存，自动跟随不得复用旧名单。
+		++m_Generation;
+		m_RecentPublicList = false;
 		if(!Success)
 		{
 			log_error("serverbrowser_http", "failed getting serverlist, trying to find best URL");
@@ -422,6 +441,7 @@ void CServerBrowserHttp::Update()
 			// Try to find new master if the current one returns
 			// results that are 5 minutes old.
 			int Age = SanitizeAge(pGetServers->ResultAgeSeconds());
+			m_RecentPublicList = m_OfficialSource && Age <= 30;
 			if(Age > 300)
 			{
 				log_info("serverbrowser_http", "got stale serverlist, age=%ds, trying to find best URL", Age);
@@ -540,13 +560,6 @@ bool CServerBrowserHttp::Parse(json_value *pJson, std::vector<CServerInfo> *pvSe
 	*pvServers = std::move(vServers);
 	return false;
 }
-
-static const char *DEFAULT_SERVERLIST_URLS[] = {
-	"https://master1.ddnet.org/ddnet/15/servers.json",
-	"https://master2.ddnet.org/ddnet/15/servers.json",
-	"https://master3.ddnet.org/ddnet/15/servers.json",
-	"https://master4.ddnet.org/ddnet/15/servers.json",
-};
 
 IServerBrowserHttp *CreateServerBrowserHttp(IEngine *pEngine, IStorage *pStorage, IHttp *pHttp, const char *pPreviousBestUrl)
 {

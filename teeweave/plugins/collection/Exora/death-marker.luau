@@ -1,10 +1,13 @@
 -- id=exora.death-marker
 -- name=Exora 上次死亡落点
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=在世界内标出上次死亡地点的十字与脉冲光环。主身和分身分别记录。
+-- usage=依赖可见的死亡事件。离开视野时不显示屏幕边缘箭头。
+-- parameters=生效角色、保留秒数 (0 到换图)、半径、轮廓、主身、分身、不透明度 (%)
+-- tags=xc_death_marker
 
--- 在世界内标出上次死亡地点的十字与脉冲光环。主身和分身分别记录。
--- 操作 依赖可见的死亡事件。离开视野时不显示屏幕边缘箭头。
 local o = weave.options
 local cfg = {
     duo = o.choice("duo", "生效角色", 1, "当前控制|本体和分身"),

@@ -1,9 +1,13 @@
 -- id=best.weather
 -- name=Best 天气
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=用世界坐标生成雪、斜雨、萤火或浮尘，视角移动时保留景深。
+-- usage=在世界画面中选择天气类型和形状。数量影响密度，角度和速度影响飘落方向与快慢。
+-- parameters=天气、密度 (%)、大小 (%)、速度 (%)、雨倾角、雪花样式、不透明度 (%)
+-- tags=bc_weather
 
--- 用世界坐标生成雪、斜雨、萤火或浮尘，视角移动时保留景深。
 local o = weave.options
 local cfg = {
     type = o.choice("type", "天气", 1, "雪|雨|萤火|浮尘"),

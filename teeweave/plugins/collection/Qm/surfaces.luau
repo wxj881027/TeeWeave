@@ -1,10 +1,15 @@
 -- id=qm.surfaces
 -- name=Qm 实体层动态轮廓
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=地图
+-- description=按实体类别拼合外沿，支持圆角、延伸地图边缘、渐变辉光和沿墙脉冲，底色和边框可分别自定义。
+-- usage=底色和轮廓可填 ice=70AFFF|death=FF6677 ，清空可恢复默认。类别按选项顺序为 hook、solid、death、ice、deep、thaw、unfreeze、start、finish、enter、exit。默认随实体层开启，每帧生成至多 4 块缓存，最多画 1800 段边。缩远时优先覆盖镜头附近，缓存不足可能只画轮廓。不改地图或碰撞。填好后点「应用」。
+-- parameters=生效场景、底色 (%)、边缘亮度 (%)、描边宽度 (十分之一)、圆角半径、光晕宽度、脉冲流速、边界延伸、可钩墙、不可钩墙、死亡、冻结、深冻、解冻、解深冻、起点、终点、传送入口、传送出口
+-- tags=qm_entity_surface_outline
+-- texts=fill|各类格子底色,edge|各类格子轮廓色
+-- groups=where|显示条件与轮廓,hook|地形类别
 
--- 按实体类别拼合外沿，支持圆角、延伸地图边缘、渐变辉光和沿墙脉冲，底色和边框可分别自定义。
--- 操作 F1 输入 tw_text qm.surfaces edge ice=70AFFF|death=FF6677 ，底色用 fill，输入 - 恢复。类别按选项顺序为 hook、solid、death、ice、deep、thaw、unfreeze、start、finish、enter、exit。默认随实体层开启，每帧生成至多 4 块缓存，最多画 1800 段边。缩远时优先覆盖镜头附近，缓存不足可能只画轮廓。不改地图或碰撞。
 local o = weave.options
 local cfg = {
     where = o.choice("where", "生效场景", 1, "实体层开启|只全实体|所有地图"),

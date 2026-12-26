@@ -1,10 +1,13 @@
 -- id=qm.emote-shot
 -- name=Qm 表情弹道
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=把游戏中出现的表情沿瞄准方向发射出去，带重力、旋转、淡出、阴影和可选碰撞。
+-- usage=使用已有的原版表情事件。效果只在本机播放，不使用中心服，不改变其他玩家看到的表情。
+-- parameters=角色范围、持续秒数、初速、重力、图标大小、旋转速度、碰撞反弹、阴影、展示方式
+-- tags=qm_emoticon_projectile_duration
 
--- 把游戏中出现的表情沿瞄准方向发射出去，带重力、旋转、淡出、阴影和可选碰撞。
--- 操作 使用已有的原版表情事件。效果只在本机播放，不使用中心服，不改变其他玩家看到的表情。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

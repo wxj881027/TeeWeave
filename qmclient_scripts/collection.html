@@ -2,7 +2,7 @@
 <html lang="zh-Hans">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
 <title>TeeWeave · 插件目录</title>
 <style>
 :root{--ink:#152d30;--soft:#536966;--edge:#d7dfd9;--paper:#fbfcf8;--moss:#146f58}
@@ -24,6 +24,9 @@ details.help{background:#e3eee5;border:1px solid #ccddcf;margin-bottom:22px;bord
 .help summary{padding:12px 17px;cursor:pointer;color:#215441;font-weight:700}
 .help ol{margin:0;padding:0 28px 16px 42px}
 .help li{margin-bottom:6px}
+details.optional{background:#f5f7fc;border-color:#d9e1ee;margin-top:-12px}
+.optional summary,.optional a{color:#284f79}
+.optional li{overflow-wrap:anywhere}
 form{display:grid;grid-template-columns:minmax(170px,1fr) repeat(3,minmax(115px,auto)) auto;gap:8px}
 input,select,button{min-width:0;font:inherit;color:inherit;padding:10px 13px;background:var(--paper);border:1px solid #c7d3ca;border-radius:8px}
 button,select{cursor:pointer}
@@ -32,7 +35,7 @@ button:hover{border-color:var(--moss)}
 .result{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px;font-size:13px;color:var(--soft);flex-wrap:wrap}
 strong#shown{font-size:15px;color:var(--ink)}
 section{border-radius:12px;border:1px solid var(--edge);background:var(--paper)}
-.row{display:grid;grid-template-columns:minmax(220px,1.3fr) 100px minmax(180px,2fr) 100px 16px;gap:15px;align-items:center;padding:19px 20px;list-style:none;cursor:pointer}
+.row{display:grid;grid-template-columns:minmax(220px,1.3fr) 100px minmax(180px,2fr) 130px 16px;gap:15px;align-items:center;padding:19px 20px;list-style:none;cursor:pointer}
 .row::-webkit-details-marker{display:none}
 .row small{display:block;color:var(--soft);font:13px/1.55 Consolas,monospace;overflow-wrap:anywhere;margin-top:4px}
 section details+details{border-top:1px solid var(--edge)}
@@ -52,9 +55,24 @@ details[open]>.row:after{content:"−"}
 code{background:#edf2ed;color:#204b47;border-radius:4px;padding:2px 6px;font:14px/1.75 Consolas,monospace;user-select:all;overflow-wrap:anywhere}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .actions a{font-weight:bold;margin-left:auto}
-table{width:100%;border-collapse:collapse;font-size:14px}
+table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
 td,th{padding:6px 10px;text-align:left;border:1px solid var(--edge)}
 th{background:#f2f5f2}
+th.group{background:#e0eee6;color:#215441}
+td small{display:block;color:var(--soft);font:12px/1.5 Consolas,monospace}
+thead th:nth-child(1){width:34%}
+thead th:nth-child(2){width:20%}
+.upgrade{margin:14px 0;padding:10px 15px;background:#fff4de;color:#754317;border-radius:7px}
+.binding{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:5px 0}
+.binding code{font-size:13px}
+.preview{display:block;max-width:100%;max-height:510px;margin:12px auto;border-radius:8px}
+.actions{margin-bottom:14px}
+.actions span{color:var(--soft);font-size:13px}
+.actions a{border-radius:6px;color:white;background:var(--moss);padding:6px 14px;text-decoration:none}
+.actions a:hover{background:#105b49}
+.shortcuts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--soft)}
+.shortcuts button{padding:4px 9px;border-radius:20px}
+.shortcuts a{margin-left:auto}
 td:nth-child(2){color:var(--moss);font-weight:bold}
 footer{color:var(--soft);margin-top:24px;font-size:13px}
 #none{text-align:center;padding:44px}
@@ -76,6 +94,9 @@ form{grid-template-columns:1fr 1fr}
 .row:after{grid-column:3}
 .more{padding:14px}
 .actions a{margin-left:0}
+.shortcuts a{margin-left:0}
+.binding{gap:4px}
+.binding code{max-width:100%}
 td,th{padding:5px}
 .result small{overflow-wrap:anywhere}
 }
@@ -83,29 +104,38 @@ td,th{padding:5px}
 <main>
 <header>
 <div>
-<div class="word"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#153936"/><path d="M7 9H29M12 10V26L24 15V27" fill="none" stroke="#92e0b0" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></svg>TeeWeave <span>离线目录</span></div>
+<div class="word"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#153936"/><path d="M7 9H29M12 10V26L24 15V27" fill="none" stroke="#92e0b0" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></svg>TeeWeave <span>@MODE@</span></div>
 <h1>选择你的插件</h1>
-<p>共 @COUNT@ 个独立插件，来自 @BRANDS@ 个客户端。首次安装默认关闭，点击条目查看参数和授权说明。</p>
+<p>共 @COUNT@ 个独立插件，来自 @BRANDS@ 个客户端。首次安装默认关闭，展开条目查看使用方法、按键、参数与权限。</p>
 </div>
 @ALL@
 </header>
 <details class="help">
 <summary>第一次安装怎么做？</summary>
 <ol>
-<li>准备配套的 Windows 开发客户端。选一个独立包，或者直接用总包。两者内容相同，请避免同一 ID 出现两次。</li>
+<li>准备下方标注构建的 Windows 客户端。可选独立包或总包，同一 ID 只装一份。老版本请先停用已被合并的旧插件，备份修改过的脚本。</li>
 <li>把压缩包里的 <code>TeeWeave</code> 文件夹解压到 <code>TeeWeave.exe</code> 所在目录。脚本应当直接位于 <code>TeeWeave/mods/</code>。更新前备份自己改过的文件。</li>
-<li>打开客户端，按 F1 输入 <code>tw_scan</code>，再输入 <code>tw_settings original</code>。启用想用的插件，进入「查看并授权」逐项核对。未批准的能力不会生效。</li>
-<li>打开「选项」调参。先在本地服逐个试用。不同插件同时要求相反的方向或镜头时，宿主会保留原值。可以叠加的绘制仍会分别出现。</li>
-<li>停用后不会撤回已经发出的操作。移除前撤销权限，再退出客户端并移走对应的单个脚本。先前的私有存储会保留。</li>
+<li>打开「设置 → TeeWeave」并刷新。按 Ctrl+F 搜索插件并点「启用」。若弹出授权窗口，逐项核对后再确认，可选项可留空。后续可在「权限与数据」调整。</li>
+<li>进入「使用与设置」调参、绑定空闲按键或填写内容。比如「双击复读」需要为动作选一个键，回到游戏后连按两次。建议先在本地服试用。</li>
+<li>旧版只在确认后导入兼容参数。新开关需自己开，跨 ID 不迁移权限、按键和私人数据。禁用不会撤回已经发出的操作。卸载时先撤销权限，再退出客户端并移走对应脚本。</li>
 </ol>
 </details>
+@EXTRAS@
 <form id="filter" role="search">
-<input type="search" id="q" placeholder="搜索名称、原配置、动作或 ID" aria-label="查找插件">
+<input type="search" id="q" placeholder="搜索名称、原配置、按键或旧 ID" aria-label="查找插件">
 <select id="brand" aria-label="来源"><option value="">全部来源</option>@SOURCE@</select>
 <select id="kind" aria-label="分类"><option value="">全部分类</option>@CATS@</select>
 <select id="perm" aria-label="权限"><option value="">全部权限</option><option value="no">无额外权限</option><option value="yes">涉及授权</option>@PERMS@</select>
 <button type="reset">重置</button>
 </form>
+<div class="shortcuts">
+<span>试试</span>
+<button type="button" data-find="qm.repeat">双击复读</button>
+<button type="button" data-find="qm.resume">锤醒响应</button>
+<button type="button" data-find="exora.motion">起跳与落地</button>
+<button type="button" data-find="fog.lighting">环境光影</button>
+<a href="migration.md">查看旧插件迁移清单</a>
+</div>
 <div class="result"><strong id="shown" aria-live="polite">全部 @COUNT@ 项</strong><small>配套构建 @BUILD@</small></div>
 <section aria-label="插件">
 @CARDS@
@@ -117,21 +147,34 @@ td,th{padding:5px}
 "use strict";
 const byId = id => document.getElementById(id);
 const form = byId("filter");
+const normalize = value => value.normalize("NFKC").toLowerCase();
+const compact = value => value.replace(/[._-]/g, "");
 const rows = Array.from(document.querySelectorAll("section details"), node => ({
-    node, meta:node.dataset, text:node.textContent.toLowerCase()
+    node, meta:node.dataset, text:normalize(node.textContent + " " + node.dataset.tags),
+    aliases:compact(normalize(node.dataset.id + " " + node.dataset.tags))
 }));
 function apply() {
-    const words = byId("q").value.toLowerCase().trim().split(/\s+/);
+    const words = normalize(byId("q").value).trim().split(/\s+/);
     const source = byId("brand").value, kind = byId("kind").value, access = byId("perm").value;
     let count=0;
-    for(const {node,meta,text} of rows) {
+    for(const {node,meta,text,aliases} of rows) {
         const visible = (!source || meta.brand===source) && (!kind || meta.kind===kind)
-           && (!access || meta.perm.split(" ").includes(access)) && words.every(w=>text.includes(w));
+           && (!access || meta.perm.split(" ").includes(access)) && words.every(w=>text.includes(w) || (compact(w) && aliases.includes(compact(w))));
         node.hidden = !visible;
         if(visible) count++;
     }
     byId("shown").textContent = count+" / "+rows.length+" 项";
     byId("none").hidden = count!==0;
+}
+for(const button of document.querySelectorAll("[data-find]")) {
+    button.addEventListener("click", () => {
+        form.reset();
+        byId("q").value = button.dataset.find;
+        apply();
+        const chosen = rows.find(r=>r.meta.id===button.dataset.find);
+        if(chosen) chosen.node.open = true;
+        byId("q").focus();
+    });
 }
 form.addEventListener("input",apply);
 form.addEventListener("submit",e=>e.preventDefault());

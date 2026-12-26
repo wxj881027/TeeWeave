@@ -1,11 +1,16 @@
 -- id=arghena.blink
 -- name=Arghena 练习定点移动
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.practice_move
+-- category=练习与保护
+-- description=按住时在地图上预览目标。松开后向已有服务器练习队请求移动至该位置。
+-- usage=给「按住预览，松开移动」绑定空闲键。仅限玩家手动进入服务器练习队之后。松开时落点无效、换手或失焦就取消。静态检查不能判断移动门或服务器额外限制。
+-- parameters=落点、避开冻结与死亡、辅助线、配色
+-- tags=spectator_dock.cpp /tpxy
+-- permissions=game.input,game.practice_move,game.bind
+-- required=game.input,game.practice_move,game.bind
+-- actions=arghena.blink|按住预览，松开移动
 
--- 按住时在地图上预览目标。松开后向已有服务器练习队请求移动至该位置。
--- 操作 仅限玩家手动进入服务器练习队之后。绑定 +tw_action arghena.blink。松开时落点无效、换手或失焦就取消。静态检查不能判断移动门或服务器额外限制。
 local o = weave.options
 local cfg = {
     snap = o.choice("snap", "落点", 1, "格中心|鼠标位置"),
@@ -15,6 +20,7 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.practice_move") then print("等待授权 game.practice_move") return end
 
 local d = weave.draw
@@ -48,6 +54,7 @@ local active
 local function reset() active=nil end
 weave.on("session.reset",reset)
 weave.on("control.lost",reset)
+weave.on("game.binding_lost",reset)
 weave.on("game.death",function(id) if id==active then reset() end end)
 local function target(id)
     local s=weave.world.status(id)
@@ -71,7 +78,7 @@ local function target(id)
     end
     return x,y
 end
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key~="arghena.blink" then return end
     local id=weave.game.local_id()
     if down then

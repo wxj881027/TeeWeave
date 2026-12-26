@@ -1,11 +1,16 @@
 -- id=just.rope
 -- name=Just 弹性钩绳
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=用固定步长的 Verlet 约束模拟绳索松弛、甩动、抓紧与松钩回弹，角色和钩尖仍走原版物理。
+-- usage=替换本机可见的钩链。与其他钩链改色同时使用时建议只保留一个。最多模拟 10 根绳子，碰墙只计算自己。
+-- parameters=角色范围、绳节数量、松弛度 (%)、下垂力、阻尼 (%)、自己绳段碰墙、回弹时间 (毫秒)、绳宽、不透明度 (%)、配色
+-- tags=jc_rope_hook
 -- permissions=render.style
+-- required=render.style
+-- groups=scope|钩绳模拟,width|形状和颜色
 
--- 用固定步长的 Verlet 约束模拟绳索松弛、甩动、抓紧与松钩回弹，角色和钩尖仍走原版物理。
--- 操作 替换本机可见的钩链。与其他钩链改色同时使用时建议只保留一个。最多模拟 10 根绳子，碰墙只计算自己。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

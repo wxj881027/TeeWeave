@@ -1,5 +1,12 @@
 -- id=mini.view
 -- name=分身小窗
+-- version=1.1.0
+-- author=TeeWeave
+-- category=镜头
+-- description=通过圆角小窗查看另一个角色周围的地图和玩家。
+-- usage=连接分身并等待两个角色出生。调整停靠位置和画面放大，切换控制角色时小窗同步交换视角。
+-- parameters=窗口大小、画面放大、停靠位置、水平边距、垂直边距、圆角、边框细线
+-- tags=分身 小窗 画中画 缩放
 
 -- 位置和大小使用高度为 300 的 HUD 坐标。放大倍率只改变窗内视野。
 local o = weave.options

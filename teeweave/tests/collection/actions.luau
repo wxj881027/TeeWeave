@@ -12,7 +12,7 @@ local function pair(name, options)
 end
 
 do
-    local f = pair("Qm/auto-switch")
+    local f = pair("Qm/resume", {switch = 1})
     f.status[2][7] = 100
     f.tick(100) -- 倒计时恰好结束
     assert(not f.calls.swap)
@@ -31,7 +31,7 @@ do
     assert(#f.actions == 1 and f.calls.swap)
 end
 do
-    local f = pair("Qm/auto-switch")
+    local f = pair("Qm/resume", {switch = 1})
     f.actors[6] = nil
     f.me[8],f.me[9],f.status[5][5] = 0,100,120
     f.tick(100)
@@ -42,7 +42,7 @@ do
     assert(not f.calls.swap) -- 两人同时解冻
 end
 do
-    local f = pair("Qm/auto-unspec")
+    local f = pair("Qm/resume", {unspec = 1})
     f.status[5][2],f.status[2][3] = 1,1
     f.tick(100)
     assert(not f.calls.unspec)
@@ -101,8 +101,8 @@ do
     local f = scenario("Qm/repeat")
     local function press(t)
         f.tick(t)
-        f.emit("game.action","qm.repeat",true)
-        f.emit("game.action","qm.repeat",false)
+        f.emit("game.binding","qm.repeat",true)
+        f.emit("game.binding","qm.repeat",false)
     end
     f.emit("chat.message",7," /kill")
     press(101)
@@ -180,7 +180,7 @@ end
 do
     local f=pair("Arghena/quick-team")
     f.groups={5,0,2,0,6,1}
-    f.emit("game.action","arghena.team",true)
+    f.emit("game.binding","arghena.team",true)
     assert(#f.actions==2 and f.actions[1][2]==0 and f.actions[1][3]==2 and f.actions[2][2]==1 and f.actions[2][3]==2)
     f.tick(167)
     assert(not f.calls.lock)
@@ -191,7 +191,7 @@ do
     assert(#f.actions==3)
     local b=pair("Arghena/quick-team",{id=7})
     b.groups={5,0,2,0,6,1}
-    b.emit("game.action","arghena.team",true)
+    b.emit("game.binding","arghena.team",true)
     b.groups={5,7,2,7,6,7}
     b.tick(169)
     assert(not b.calls.lock)
@@ -261,7 +261,7 @@ do
         f.emit("world.after_background")
         return #f.geometry
     end
-    local function action(key,held) f.emit("game.action","qm."..key,held) end
+    local function action(key,held) f.emit("game.binding","qm."..key,held) end
     local first=string.rep("a",64)
     f.emit("game.map_ready",40,24)
     action("draw",true)
@@ -291,7 +291,7 @@ end
 -- 主身、分身和暂停分段。练习取样只在获得观察权限、且练习所有者开通共享时可用。
 do
     local f=scenario("Qm/recorder",{focus=4,mode=3})
-    local function action(s) f.emit("game.action","qm."..s,true) end
+    local function action(s) f.emit("game.binding","qm."..s,true) end
     f.clock[5]=6
     local function tick(take,t,x)
         f.track={take,t,0,5,x,75,3,0,3,5,x+26,74,0,1,6,155,57,0,0,2,0,0,0,1}
@@ -347,7 +347,7 @@ do
 end
 do
     local f=scenario("Qm/recorder",{mode=2},{["practice.observe"]=true,["camera.control"]=true})
-    local function cmd(s) f.emit("game.action","qm."..s,true) end
+    local function cmd(s) f.emit("game.binding","qm."..s,true) end
     f.track={1,50}
     f.weave.practice.track=function() error("不得访问未授权的练习位置") end
     cmd("rec")
@@ -365,4 +365,95 @@ do
     f.emit("frame",9)
     f.emit("world.after_foreground")
     assert(f.calls.tee[2]==f.me[2] and not f.events["camera.update"])
+end
+
+-- 按住、失焦和跨会话不能凑出双击。消息到达时已经按住也要先松开。
+do
+    local f = scenario("Qm/repeat")
+    local function key(tick, down)
+        f.tick(tick)
+        f.emit("game.binding", "qm.repeat", down)
+    end
+    key(100, true)
+    f.emit("chat.message", 7, "first")
+    key(110, true)
+    key(120, true)
+    key(121, false)
+    key(130, true)
+    key(140, true)
+    assert(not f.calls.send)
+    f.emit("game.binding_lost")
+    key(150, true)
+    assert(not f.calls.send)
+    key(151, false)
+    key(160, true)
+    assert(#f.actions == 1 and f.calls.send[1] == "first")
+    f.emit("chat.message", 7, "second")
+    f.emit("session.reset")
+    key(170, true)
+    key(171, false)
+    key(180, true)
+    assert(#f.actions == 1)
+end
+do
+    local denied = scenario("Qm/repeat", nil, {["game.bind"] = true})
+    assert(not denied.events["game.binding"])
+    local f = scenario("Qm/repeat", {timeout = 2}, {["game.input"] = true})
+    f.emit("chat.message", 7, "expired")
+    for tick = 201, 208 do
+        f.tick(tick)
+        f.emit("game.binding", "qm.repeat", true)
+        f.emit("game.binding", "qm.repeat", false)
+    end
+    assert(f.events["game.binding"] and not f.calls.send)
+end
+
+-- 对其他插件公开状态和手动存点需要单独开启。失败、关闭、订阅者异常均不改变存点行为。
+do
+    local f = scenario("Qm/practice", {slot = 2})
+    local status = f.services["qm.practice.status"]
+    assert(status.signature == "->number" and status.call() == -1)
+    assert(f.publicEvents["qm.practice.saved"] == "number")
+    f.practicing = true
+    f.emit("game.binding", "qm.save", true)
+    assert(f.calls.practice_save[1] == 2 and #f.messages == 0 and status.call() == -1)
+    f.change("notify", 2)
+    assert(status.call() == 1)
+    f.weave.on("qm.practice.saved", function() error("订阅者出错") end)
+    f.emit("game.binding", "qm.save", true)
+    assert(#f.messages == 1 and f.messages[1][1] == "qm.practice.saved" and f.messages[1][2] == 2)
+    assert(#f.messages[1] == 2)
+    f.weave.practice.save = function() return false end
+    f.emit("game.binding", "qm.save", true)
+    assert(#f.messages == 1)
+    f.practicing = false
+    f.emit("frame", 0.016)
+    assert(status.call() == 0)
+    f.change("notify", 1)
+    assert(status.call() == -1)
+end
+
+-- 同一个解冻同时满足聊天和旁观条件时只采一次快照，重复 Tick 不再次响应。
+do
+    local f = pair("Qm/resume", {unspec = 1, both = 2})
+    f.clock[6] = 1
+    f.status[5][2], f.status[2][3] = 1, 1
+    local actors, objects = f.weave.world.actors, f.weave.world.objects
+    local reads = 0
+    f.weave.world.actors = function() reads += 1 return actors() end
+    f.weave.world.objects = function(kind) reads += 1 return objects(kind) end
+    f.tick(100)
+    f.tick(100)
+    assert(reads == 2 and #f.actions == 3 and f.calls.dismiss and f.calls.unspec)
+    f.change("dismiss", 2)
+    f.change("unspec", 2)
+    f.tick(101)
+    assert(reads == 2 and #f.actions == 3)
+end
+do
+    local f = pair("Qm/resume", {switch = 1, unspec = 1, both = 2})
+    f.status[5][2] = 1
+    f.weave.allowed = function(p) return p == "game.spectate" end
+    f.tick(100)
+    assert(#f.actions == 1 and f.calls.unspec and not f.calls.swap)
 end

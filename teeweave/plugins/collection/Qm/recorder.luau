@@ -1,11 +1,18 @@
 -- id=qm.recorder
 -- name=Qm 练习录制与双人幽灵
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,practice.observe,camera.control
+-- category=练习与保护
+-- description=按键录制本体和分身的位置、武器、钩线与冻结，暂停后可续录，保存后在同一地图用半透明角色回看。
+-- usage=绑定开始、停止和开关回看等动作。录制满一秒后可保存。来自本地练习时需在 Qm 本地练习中开启轨迹共享，并授权读取轨迹。游戏快照可独立录制。跟随镜头需另授权。私有空间只留最后一条约 60 KB 的录制，满时暂停。换图或停用丢弃未保存内容。幽灵沿用当前皮肤，朝向按速度估计，不写 DDNet 的 ghost 或 demo。
+-- parameters=位置来源、录制对象、采样频率上限、播放模式、播放速度 (%)、尾线秒数、保留武器、保留钩线、回看镜头、幽灵大小、不透明度 (%)、本体、分身
+-- tags=fast_practice_recording.cpp
+-- permissions=game.bind,practice.observe,camera.control
+-- required=game.bind
+-- actions=qm.rec|开始或继续录制,qm.rec-pause|暂停录制或回看,qm.rec-stop|停止并保存,qm.ghost|开关回看,qm.rewind|回到开头,qm.rec-discard|丢弃暂停的录制
+-- groups=source|录制,mode|回看,size|幽灵外观
+-- needs=focus|camera.control
 
--- 按键录制本体和分身的位置、武器、钩线与冻结，暂停后可续录，保存后在同一地图用半透明角色回看。
--- 操作 F1 绑定 +tw_action qm.rec 开始或继续，qm.rec-pause 暂停录制或切换回看暂停，qm.rec-stop 停止并保存，qm.ghost 开关回看，qm.rewind 回开头，qm.rec-discard 放弃已暂停的未保存录制。练习来源需在 Qm 本地练习开启轨迹共享并授权 practice.observe，游戏快照来源可独立使用。跟随镜头才需 camera.control。达到一秒可保存，私有空间只留最后一条，约 60 KB。采样率和角色数决定时长，满时暂停。换图或停用丢弃未保存内容。使用当前皮肤示意，朝向按速度估计，不写 DDNet 的 ghost 或 demo。
 local o = weave.options
 local cfg = {
     source = o.choice("source", "位置来源", 1, "本地练习|游戏快照"),
@@ -23,7 +30,7 @@ local cfg = {
     other = o.choice("other", "分身", 4, "薄荷|琥珀|薰衣草|蔷薇|冰蓝|雪白"),
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
-if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 
 local d = weave.draw
 local batch = {}
@@ -220,7 +227,7 @@ local function view()
     end
     loading={data=f,rows={},pos=68,total=0}
 end
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if not down then return end
     if key=="qm.rec" then start()
     elseif key=="qm.rec-pause" then

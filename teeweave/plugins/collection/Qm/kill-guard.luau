@@ -1,11 +1,15 @@
 -- id=qm.kill-guard
 -- name=Qm 起跑防误杀
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=练习与保护
+-- description=起跑后可拦截 kill。连续确认只计算不同时刻的按压，换图或切换角色后重置。
+-- usage=默认 500 毫秒内连按两次放行一次。仅拦截客户端 kill 命令，无法阻止服务器判定的死亡。
+-- parameters=保护方式、确认次数、进服后延迟开启（秒）、生效范围
+-- tags=qm_self_kill_enabled
 -- permissions=game.guard
+-- required=game.guard
 
--- 起跑后可拦截 kill。连续确认只计算不同时刻的按压，换图或切换角色后重置。
--- 操作 默认 500 毫秒内连按两次放行一次。仅拦截客户端 kill 命令，无法阻止服务器判定的死亡。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "保护方式", 1, "快速连按确认|始终阻止"),

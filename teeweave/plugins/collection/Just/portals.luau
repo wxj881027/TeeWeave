@@ -1,9 +1,13 @@
 -- id=just.portals
 -- name=Just 传送门涡旋
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=角色附近的传送入口、出口、检查点和终点显现旋转光环与上升的微粒。
+-- usage=靠近传送门、检查点或终点时出现。可关闭终点特效，数量和半径控制光环密度和大小。
+-- parameters=最多亮起格数、半径、转速 (%)、包含终点、漂浮粒子、不透明度 (%)、配色
+-- tags=jc_portal_vortex_fx
 
--- 角色附近的传送入口、出口、检查点和终点显现旋转光环与上升的微粒。
 local o = weave.options
 local cfg = {
     count = o.slider("count", "最多亮起格数", 16, 1, 40),

@@ -2,8 +2,10 @@
 #define TEEWEAVE_GAME_BRIDGE_H
 
 #include "internal.h"
+#include "bindings.h"
 #include "button.h"
 #include "filters.h"
+#include "follow.h"
 #include "mask.h"
 #include "paint.h"
 #include "request.h"
@@ -17,11 +19,13 @@
 #include <engine/graphics.h>
 #include <engine/input.h>
 #include <engine/shared/protocol.h>
+#include <game/map/render_layer.h>
 
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 
 class CComponent;
@@ -37,10 +41,17 @@ public:
 	void Start();
 	void Shutdown();
 	void Frame();
+	void UpdateFollow();
+	void FollowState(int NewState, int OldState);
 	void Snapshot(bool DummySwapped);
 	void Reset();
 	void Chat(int ClientId, int Team, const char *pText);
-	void Input(const IInput::CEvent &Event);
+	bool Input(const IInput::CEvent &Event);
+	void BindingRow(const CUIRect &Row, const SMod &Mod, size_t Index, bool Chinese);
+	void TextRow(const CUIRect &Row, const SMod &Mod, size_t Index, bool Chinese);
+	bool Bound(const SMod &Mod, size_t Index) const;
+	bool BindingConflict(const SMod &Mod, size_t Index) const;
+	void ClearBindingEditor();
 	vec2 MouseDelta(vec2 Delta) const;
 	void LimitPointer(vec2 &Pos) const;
 	void ControlPress(int Index);
@@ -66,8 +77,20 @@ public:
 	vec2 ProjectCursor(vec2 Position, vec2 Center) const;
 	float PausedOpacity(int Id) const;
 	bool Skip(EFilter Kind) const { return (m_Suppressed & FilterBit(Kind)) != 0; }
+	enum class ERange : unsigned
+	{
+		PLAYERS,
+		ITEMS,
+		PARTICLES,
+		TILES,
+		COUNT
+	};
+	const CRenderRange &Range(ERange Kind) const { return m_aRanges[unsigned(Kind)]; }
 	bool SkipParticle(int Sprite) const;
-	bool Mute(int Channel, int Sound) const;
+	float SoundGain(int Channel, int Sound) const;
+	SLocalSounds LocalSounds() const;
+	bool MuteWorld(const SLocalSounds &Local, int Sound, vec2 Pos) const;
+	bool MuteJump(int Id) const;
 
 	struct SLook
 	{
@@ -148,6 +171,42 @@ private:
 	void RegisterWorld();
 	void RegisterControls();
 	void RegisterSocial();
+	CBindingMap m_Bindings;
+	CShortcutStrokes m_Strokes;
+	SBindingEditor m_BindingEditor;
+	bool m_BindingsDirty = true;
+	std::set<std::string, std::less<>> m_BindingFocus;
+	void RefreshBindings();
+	void SyncManualKeys();
+	void BindingFrame();
+	void CancelBindings();
+	void LegacyAction(const char *pAction, bool Down);
+	bool ShortcutInput(const IInput::CEvent &Event);
+	void PrepareBindingEditor(const SMod &Mod);
+	bool SaveBinding(CBindingMap::SAction &Action, SShortcut Slot, const std::string &Consent);
+	bool PlayerText(const char *pId, const char *pKey, const char *pValue);
+	void RegisterFollow();
+	bool SelectFollow(const char *pOwner);
+	struct SPlayerText
+	{
+		const char *m_pOwner;
+		const char *m_pKey;
+		const char *m_pValue;
+		bool m_FollowSelected = false;
+	};
+	SPlayerText *m_pPlayerText = nullptr;
+	struct SFollow
+	{
+		std::string m_Owner;
+		SFollowTarget m_Target;
+		CFollowSession m_Session;
+		unsigned m_Generation = 0;
+		double m_NextUpdate = 0.;
+	};
+	SFollow m_Follow;
+	double m_NextDirectoryRequest = 0.;
+	bool m_AutoConnecting = false;
+	bool *m_pFollowRequest = nullptr;
 	void RegisterActions();
 	void RegisterProfile();
 	void RefreshProfiles();
@@ -229,9 +288,16 @@ private:
 	void RegisterFilters();
 	void PrepareFilters();
 	bool AddFilter(const TwCall *pCall, bool Sound);
+	std::array<CRequest<CRenderRange>, unsigned(ERange::COUNT)> m_aRangeRequests;
+	std::array<CRenderRange, unsigned(ERange::COUNT)> m_aRanges{};
+	bool m_ChangingRange = false;
 	CFilterRequests m_Filters;
 	int m_FilterPhase = 0;
 	uint32_t m_Suppressed = 0;
+	static constexpr size_t SOUND_GROUPS = unsigned(EFilter::SOUND_MAP) - unsigned(EFilter::SOUND_JUMP);
+	std::array<CRequest<float>, SOUND_GROUPS> m_aVolumes;
+	std::array<float, SOUND_GROUPS> m_aAttenuation{};
+	bool m_ChangingVolume = false;
 
 	void RegisterView();
 	void BeginWorld();

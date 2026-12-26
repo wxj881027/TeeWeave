@@ -1,10 +1,15 @@
 -- id=gclient.muzzle
 -- name=GClient 选择性隐藏枪口闪光
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=画面与声音
+-- description=只关闭指定玩家和武器的枪口精灵，保留弹丸、锤击和其他原版特效。
+-- usage=先选择作用角色，再逐项选择手枪、霰弹枪和忍者。仅影响本机看到的枪口闪光。
+-- parameters=角色范围、手枪、霰弹枪、忍者斩击
+-- tags=gc_hide_gun_muzzle_flash
 -- permissions=render.style
+-- required=render.style
 
--- 只关闭指定玩家和武器的枪口精灵，保留弹丸、锤击和其他原版特效。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 3, "自己|本体和分身|所有人|其他玩家"),

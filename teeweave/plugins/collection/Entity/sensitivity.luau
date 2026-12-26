@@ -1,11 +1,15 @@
 -- id=entity.sensitivity
 -- name=Entity 横纵灵敏度
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=输入控制
+-- description=分开调整游戏内横向、纵向鼠标倍率。支持为本体和分身设置不同倍率。
+-- usage=原有灵敏度乘以设定的百分比。只影响游戏鼠标，不改菜单、手柄或系统速度。
+-- parameters=横向倍率 (%)、纵向倍率 (%)、独立设置分身、分身横向倍率 (%)、分身纵向倍率 (%)
+-- tags=ec_decouple_mouse_sens
 -- permissions=game.pointer
+-- required=game.pointer
 
--- 分开调整游戏内横向、纵向鼠标倍率。支持为本体和分身设置不同倍率。
--- 操作 原有灵敏度乘以设定的百分比。只影响游戏鼠标，不改菜单、手柄或系统速度。
 local o = weave.options
 local cfg = {
     x = o.slider("x", "横向倍率 (%)", 100, 5, 800),

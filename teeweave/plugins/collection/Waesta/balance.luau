@@ -1,11 +1,16 @@
 -- id=waesta.balance
 -- name=Waesta 边缘平衡
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.control
+-- category=输入控制
+-- description=按住时在附近寻找平台左右边缘，用水平输入减速并靠近设定的站位偏移。
+-- usage=给「按住平衡」绑定空闲键。按下自己的左右键时优先保留手动输入。
+-- parameters=目标边缘、向外偏移、容差、搜索格数、提前制动 (%)
+-- tags=wc_balance
+-- permissions=game.input,game.control,game.bind
+-- required=game.input,game.control,game.bind
+-- actions=waesta.balance|按住平衡
 
--- 按住时在附近寻找平台左右边缘，用水平输入减速并靠近设定的站位偏移。
--- 操作 绑定 +tw_action waesta.balance。按下自己的左右键时优先保留手动输入。
 local o = weave.options
 local cfg = {
     side = o.choice("side", "目标边缘", 1, "最近|左缘|右缘"),
@@ -16,13 +21,15 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.balance" then held = down end
 end)
 

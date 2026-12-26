@@ -1,11 +1,16 @@
 -- id=qm.greet
 -- name=Qm 好友进服问候
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=只对进入同服的新好友发送问候，跳过初始名单和自己的分身。
+-- usage=选择私聊或公开并授权对应发送方式。问候里可用 {name} 代入昵称，例如「欢迎 {name} 进服」。填写后点「应用」。
+-- parameters=发送方式、发送间隔（秒）
+-- tags=qm_friend_enter_auto_greet
 -- permissions=game.contacts,chat.direct,chat.send
+-- required=game.contacts
+-- texts=hello|进服问候
 
--- 只对进入同服的新好友发送问候，跳过初始名单和自己的分身。
--- 操作 tw_text qm.greet hello 欢迎 {name} 进服。只需授权所选发送方式。
 local o = weave.options
 local cfg = {
     where = o.choice("where", "发送方式", 1, "私聊|公开"),

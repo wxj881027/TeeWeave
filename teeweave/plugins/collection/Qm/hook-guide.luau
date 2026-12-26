@@ -1,13 +1,21 @@
 -- id=qm.hook-guide
 -- name=Qm 钩线落点
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=沿瞄准方向查询钩墙、禁钩墙、钩传送门与可交互角色，分别着色。
+-- usage=默认薄荷色可钩、红色不可钩或达到最大长度、琥珀色角色、紫色钩传送门。路径止于第一个传送口。读取按住原版辅助线的状态需要输入权限。对应配色可填 wall=00FFCC|miss=FF5555|tee=FFCC00|tele=DD88FF|tip=FFFFFF ，清空可恢复默认。填好后点「应用」。
+-- parameters=显示时机、按住辅助线时、线宽、线型、端点半径、不透明度 (%)
+-- tags=qm_hook_coll_pressed_custom
+-- permissions=game.input
+-- texts=normal|平时配色,pressed|按住钩线时的配色
+-- groups=when|显示条件,width|线条和端点
+-- needs=highlight|game.input
 
--- 沿瞄准方向查询钩墙、禁钩墙、钩传送门与可交互角色，分别着色。
--- 操作 薄荷色表示可钩，红色表示不可钩或达到长度，琥珀色表示角色，紫色表示钩传送门。路径止于第一个传送口。
 local o = weave.options
 local cfg = {
-    when = o.choice("when", "显示时机", 1, "始终|只在出钩时|收钩时"),
+    when = o.choice("when", "显示时机", 1, "始终|只在出钩时|收钩时|按住辅助线时"),
+    highlight = o.choice("highlight", "按住辅助线时", 2, "原配色|反色|自选配色"),
     width = o.slider("width", "线宽", 2, 1, 8),
     pattern = o.choice("pattern", "线型", 1, "实线|虚线|流动点"),
     tip = o.slider("tip", "端点半径", 6, 0, 24),
@@ -15,6 +23,30 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 
+local defaults = {
+    normal = {wall=0x62FFBC00,miss=0xFF496800,tee=0xFFC56500,tele=0xC9A0FF00,tip=-1},
+    pressed = {wall=0x00FFCC00,miss=0xFF555500,tee=0xFFCC0000,tele=0xDD88FF00,tip=0xFFFFFF00},
+}
+local palettes = {}
+local function parse(key, value)
+    local t = table.clone(defaults[key])
+    if value == "" then return t end
+    for pair in string.gmatch(value .. "|", "([^|]*)|") do
+        local k, hex = string.match(pair, "^([a-z]+)=(%x%x%x%x%x%x)$")
+        if not k or not t[k] then return end
+        t[k] = tonumber(hex,16)*256
+    end
+    return t
+end
+for key, value in pairs(defaults) do palettes[key] = parse(key,weave.storage.read(key) or "") or value end
+weave.on("options.text", function(key,value)
+    if not defaults[key] then return end
+    local nextValue = if value=="-" then "" else value
+    local p = parse(key,nextValue)
+    if not p then print("请填 wall、miss、tee、tele、tip 和六位颜色") return end
+    if weave.storage.write(key,nextValue) then palettes[key]=p print("已更新",key) end
+end)
+local input = weave.allowed("game.input")
 local d = weave.draw
 local batch = {}
 local function flush()
@@ -82,10 +114,16 @@ end
 weave.on("world.after_foreground", function()
     local a = weave.world.actor(weave.game.local_id())
     if not a[1] or (cfg.when == 2 and a[11] <= 0) or (cfg.when == 3 and a[11] > 0) then return end
+    local pressed = input and weave.game.hook_line(weave.game.connection())
+    if cfg.when == 4 and not pressed then return end
     local hx, hy, kind = hook(a)
     if not hx then return end
-    local rgb = if kind == 1 then 0x62FFBC00 elseif kind == 4 then 0xFFC56500 elseif kind == 15 then 0xC9A0FF00 else 0xFF496800
-    local color = rgb + math.floor(cfg.alpha * 2.55)
+    local p = if pressed and cfg.highlight==3 then palettes.pressed else palettes.normal
+    local rgb = if kind == 1 then p.wall elseif kind == 4 then p.tee elseif kind == 15 then p.tele else p.miss
+    if pressed and cfg.highlight==2 then rgb=0xFFFFFF00-rgb end
+    local alpha = math.floor(cfg.alpha * 2.55)
+    local color = rgb + alpha
+    local tip = if p.tip<0 then color else p.tip+alpha
     local x,y = a[2],a[3]
     local len = math.sqrt((hx-x)^2+(hy-y)^2)
     if cfg.pattern == 1 then
@@ -97,6 +135,6 @@ weave.on("world.after_foreground", function()
             stroke(x+dx*offset,y+dy*offset,x+dx*to,y+dy*to,cfg.width,color)
         end
     end
-    if cfg.tip > 0 then ring(hx,hy,cfg.tip,cfg.width,color,16) end
+    if cfg.tip > 0 then ring(hx,hy,cfg.tip,cfg.width,tip,16) end
     flush()
 end)

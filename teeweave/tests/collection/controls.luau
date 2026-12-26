@@ -18,14 +18,14 @@ end
 
 do
     local f = scenario("Rushie/angles")
-    f.emit("game.action", "rushie.angle", true)
+    f.emit("game.binding", "rushie.angle", true)
     local v = f.input({x=4, y=-3}).aim
     assert(math.abs(v[1] - 3.53553) < 0.001 and math.abs(v[2] + 3.53553) < 0.001)
     f.emit("control.lost")
     assert(not f.input().aim)
     f.change("mode", 2)
-    f.emit("game.action", "rushie.angle", true)
-    f.emit("game.action", "rushie.angle", false)
+    f.emit("game.binding", "rushie.angle", true)
+    f.emit("game.binding", "rushie.angle", false)
     assert(f.input().aim)
     f.emit("session.reset")
     assert(not f.input().aim)
@@ -36,7 +36,7 @@ do
     assert(f.input({fire=1}).hammer and not f.input().hammer)
     f.change("mode", 2)
     assert(not f.input({fire=1}).hammer)
-    f.emit("game.action", "qm.hammer", true)
+    f.emit("game.binding", "qm.hammer", true)
     assert(f.input().hammer)
     f.emit("control.lost")
     assert(not f.input().hammer)
@@ -145,17 +145,17 @@ end
 
 do
     local f=scenario("Rushie/precision")
-    f.emit("game.action","rushie.precision",true)
+    f.emit("game.binding","rushie.precision",true)
     f.emit("control.pointer",0)
     assert(f.calls.sensitivity[1]==0.25 and f.calls.sensitivity[2]==0.25)
-    f.emit("control.lost")
+    f.emit("game.binding_lost")
     table.clear(f.calls)
     f.emit("control.pointer",0)
     assert(not f.calls.sensitivity)
     f.change("mode",2)
     f.change("scope",3)
-    f.emit("game.action","rushie.precision",true)
-    f.emit("game.action","rushie.precision",false)
+    f.emit("game.binding","rushie.precision",true)
+    f.emit("game.binding","rushie.precision",false)
     f.emit("control.pointer",0)
     assert(not f.calls.sensitivity)
     f.emit("control.pointer",1)
@@ -172,7 +172,7 @@ end
 
 do
     local f=scenario("Arghena/blink")
-    local function action(down) f.emit("game.action","arghena.blink",down) end
+    local function action(down) f.emit("game.binding","arghena.blink",down) end
     action(true)
     action(false)
     assert(not f.calls.practice_move_server)
@@ -190,4 +190,27 @@ do
     action(false)
     local cmd=f.calls.practice_move_server
     assert(cmd[1]==5 and cmd[2]==176 and cmd[3]==112)
+end
+
+do
+    local f = scenario("Best/camera", {move_smooth = 0})
+    f.controls = {}
+    f.emit("game.binding", "best.right", true)
+    f.emit("game.binding", "best.in", true)
+    f.emit("camera.update", 0, 0, 1, true, 0.04)
+    assert(f.calls.pan[1] > 0 and f.calls.zoom[1] < 1)
+    f.emit("game.binding_lost")
+    f.change("zoom_on", 2)
+    table.clear(f.calls)
+    f.emit("camera.update", 0, 0, 1, true, 0.04)
+    assert(not f.calls.pan and not f.calls.zoom)
+end
+do
+    local f = scenario("Qm/camera")
+    f.me[4] = 50
+    f.emit("camera.update", 0, 0, 1, false, 0.04)
+    assert(f.calls.zoom and f.calls.pan and not f.calls.center)
+    table.clear(f.calls)
+    f.emit("camera.update", 0, 0, 1, true, 0.04)
+    assert(f.calls.center and not f.calls.zoom and not f.calls.pan)
 end

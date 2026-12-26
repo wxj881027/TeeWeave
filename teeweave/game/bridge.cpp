@@ -34,6 +34,9 @@ CBridge::CBridge(CGameClient &Game) :
 	m_Journal(CCatalog::DefaultRoot())
 {
 	m_Platform.ConsoleInit(Game.Console());
+	Game.Console()->Register("tw_enable", "s[id]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *pUser) {
+		static_cast<CBridge *>(pUser)->m_Game.m_Menus.RequestTeeWeaveEnable(pResult->GetString(0));
+	}, this, "Enable a mod, opening the permission dialog when needed");
 	Game.Console()->Register("tw_settings", "?s[view]", CFGFLAG_CLIENT | CFGFLAG_STORE, [](IConsole::IResult *pResult, void *pUser) {
 		const bool Original = pResult->NumArguments() && !str_comp(pResult->GetString(0), "original");
 		static_cast<CBridge *>(pUser)->m_Game.m_Menus.OpenTeeWeave(nullptr, Original);
@@ -42,18 +45,22 @@ CBridge::CBridge(CGameClient &Game) :
 		auto &Self = *static_cast<CBridge *>(pUser);
 		Self.m_Game.m_Menus.OpenTeeWeave(pResult->GetString(0));
 	}, this, "Open the selected mod's own settings");
-	// 玩家通过 DDNet 的 bind 命令自行指定绑定，不替换原有按键或导出控制台。
+	// 兼容旧版 DDNet 绑定。声明过的动作只交给唯一的所属插件。
 	Game.Console()->Register("+tw_action", "s[action]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *pUser) {
 		auto &Self = *static_cast<CBridge *>(pUser);
-		if(Self.Playing() && Self.m_Platform.Listening("game.action"))
-			Self.m_Platform.Emit("game.action", {TwString(pResult->GetString(1)), TwBool(pResult->GetInteger(0))}, &Self.m_Context);
+		Self.LegacyAction(pResult->GetString(1), pResult->GetInteger(0) != 0);
 	}, this, "Notify authorized TeeWeave mods of a named key action");
 	m_Platform.SetBeforeReload([](void *pUser, bool ResetMap) {
 		auto &Self = *static_cast<CBridge *>(pUser);
+		Self.m_BindingsDirty = true;
+		std::erase_if(Self.m_BindingFocus, [&](const auto &Owner) { return !Self.m_Platform.Retained(Owner); });
 		if(ResetMap)
 			Self.DropRenderer();
 		Self.ClearBatches(true);
-		if(Self.m_Practice.Active() && !Self.m_Platform.Retained(Self.m_Practice.Owner()))
+		if(!Self.m_Follow.m_Owner.empty() && !Self.m_Platform.Retained(Self.m_Follow.m_Owner))
+			Self.m_Follow = {};
+		if(Self.m_Practice.Active() && !Self.m_Platform.Retained(Self.m_Practice.Owner()) &&
+			!Self.m_Platform.RefreshingPermissions(Self.m_Practice.Owner()))
 			Self.StopPractice();
 		for(auto &State : Self.m_aProfile)
 			if(!State.m_Owner.empty() && !Self.m_Platform.Retained(State.m_Owner))
@@ -71,6 +78,7 @@ CBridge::CBridge(CGameClient &Game) :
 	RegisterWorld();
 	RegisterControls();
 	RegisterSocial();
+	RegisterFollow();
 	RegisterActions();
 	RegisterProfile();
 	RegisterPractice();
@@ -88,6 +96,7 @@ void CBridge::Start()
 {
 	m_Running = true;
 	m_Platform.Start();
+	RefreshBindings();
 }
 
 void CBridge::Shutdown()
@@ -95,6 +104,7 @@ void CBridge::Shutdown()
 	if(!m_Running)
 		return;
 	Reset();
+	ClearBindingEditor();
 	m_Running = false;
 	m_Platform.Shutdown();
 	m_Journal.Stop();
@@ -128,14 +138,23 @@ bool CBridge::ShowHud() const
 	return g_Config.m_ClShowhud;
 }
 
-void CBridge::Input(const IInput::CEvent &Event)
+bool CBridge::Input(const IInput::CEvent &Event)
 {
-	if((Event.m_Flags & (IInput::FLAG_REPEAT | IInput::FLAG_TEXT)) != 0 ||
+	if((Event.m_Flags & IInput::FLAG_TEXT) != 0 ||
 		(Event.m_Flags & (IInput::FLAG_PRESS | IInput::FLAG_RELEASE)) == 0 ||
-		Event.m_Key <= KEY_FIRST || Event.m_Key >= KEY_LAST ||
-		!Playing() || !m_Platform.Listening("game.input"))
-		return;
-	m_Platform.Emit("game.input", {TwNumber(Event.m_Key), TwBool(Event.m_Flags & IInput::FLAG_PRESS), TwString(KeyName(Event.m_Key))}, &m_Context);
+		Event.m_Key <= KEY_FIRST || Event.m_Key >= KEY_LAST || !m_Running)
+		return false;
+	const bool Raw = !(Event.m_Flags & IInput::FLAG_REPEAT) && m_Platform.Listening("game.input");
+	if(!Raw && !m_Bindings.HasMappings() && m_Strokes.Empty() && m_BindingFocus.empty() && !(Event.m_Flags & IInput::FLAG_REPEAT))
+		return false;
+	if(!Playing() || m_Game.m_KeyBinder.IsActive())
+	{
+		CancelBindings();
+		return false;
+	}
+	if(Raw)
+		m_Platform.Emit("game.input", {TwNumber(Event.m_Key), TwBool(Event.m_Flags & IInput::FLAG_PRESS), TwString(KeyName(Event.m_Key))}, &m_Context);
+	return ShortcutInput(Event);
 }
 
 void CBridge::Snapshot(bool DummySwapped)
@@ -163,6 +182,7 @@ void CBridge::Reset()
 	m_OutlineMasks.Reclaim(m_Game.Graphics(), true);
 	if(!m_Running)
 		return;
+	CancelBindings();
 	StopPractice();
 	m_Preview.Reset();
 	m_LastPractice = 0;
@@ -187,6 +207,14 @@ void CBridge::Reset()
 	m_Pointer.Clear();
 	m_PointerBounds.Clear();
 	m_Suppressed = 0;
+	m_ChangingRange = false;
+	m_aRanges = {};
+	for(auto &Request : m_aRangeRequests)
+		Request.Clear();
+	m_ChangingVolume = false;
+	m_aAttenuation.fill(0.f);
+	for(auto &Volume : m_aVolumes)
+		Volume.Clear();
 	m_Platform.Emit("session.reset", {}, &m_Context);
 }
 
@@ -198,6 +226,7 @@ void CBridge::Frame()
 	m_Uploads = 0;
 	m_SceneCount = 0;
 	m_Platform.Pump();
+	BindingFrame();
 	m_Game.m_Chat.SetDraftChannels(m_Drafts.Resolve(m_Platform));
 	if(m_Journal.TakeError())
 		m_Game.Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "teeweave", "Chat archive write failed. Check path, permissions and daily limit.");

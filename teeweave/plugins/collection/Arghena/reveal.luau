@@ -1,10 +1,13 @@
 -- id=arghena.reveal
 -- name=Arghena 地图浮现
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=地图
+-- description=进图或重新启用时，角色附近的实体格从中心向外依次浮起、亮边和淡出。
+-- usage=这是进图时的几何覆盖动画，底图保持可见。切换形状后下次进图生效。
+-- parameters=展开时间 (ms)、开始延时 (ms)、边缘宽度 (格)、浮升距离、扩散方式、不透明度 (%)、配色
+-- tags=tc_map_build_reveal
 
--- 进图或重新启用时，角色附近的实体格从中心向外依次浮起、亮边和淡出。
--- 操作 这是进图时的几何覆盖动画，底图保持可见。切换形状后下次进图生效。
 local o = weave.options
 local cfg = {
     duration = o.slider("duration", "展开时间 (ms)", 850, 120, 6000),

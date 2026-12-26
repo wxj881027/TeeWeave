@@ -109,6 +109,7 @@ python -B qmclient_scripts/integration/frame_times.py --rounds 3 --seconds 6
 python -B qmclient_scripts/integration/frame_times.py --tiles --rounds 3 --seconds 6
 python -B qmclient_scripts/integration/frame_times.py --cap 1000 --rounds 3 --seconds 6
 python -B qmclient_scripts/integration/frame_times.py --render-cap 1000 --rounds 3 --seconds 6
+python -B qmclient_scripts/integration/frame_times.py --installed --warmup 8 --render-cap 1000 --rounds 3 --seconds 6
 ```
 
 第一条比较空载、十个空回调脚本及五个参考 Mod。第二条比较同一地图样式逐帧提交与静态几何缓存。第三条把前台与后台客户端的帧率上限设为 1000，也可指定 500。窗口失焦时，DDNet 的休眠可能让实际帧率低于设定值。第四条只用 `gfx_refresh_rate` 限制渲染帧率，可改用 `--render-cap 500`。它不限制主循环，适合在独立桌面观察高帧率下的帧间隔。产物保留在打印的临时目录，`results.json` 包含各次帧数、均值、分位数、超过 2 ms 的帧占比和 FPS。不要在后台编译时采集数据。
@@ -129,6 +130,16 @@ python -B qmclient_scripts/integration/portable_smoke.py tmp/TeeWeave-Windows-x6
 要让完整包和独立 SDK 都包含离线文档，先按上面的文档站步骤安装 Python 依赖，保持 `PYTHONPATH` 有效，在打包命令末尾添加 `--wiki`。完成后用浏览器打开 `SDK/wiki/index.html`。不带该参数时，打包器不需要 Markdown 或 Pygments。
 
 打包器检查客户端、生成头文件和 API 的内部构建号，收集运行库、数据、许可、开发头文件、示例及生成的类型声明。`--zip` 生成完整便携包，`--sdk-zip` 另生成 `TeeWeave-Windows-x64-SDK.zip`。压缩后逐项校验并报告 SHA-256。用 `tw_api_tests` 检查包内实际生成的 Luau 类型声明语法。验证脚本再次复制便携包的运行文件，首次启动校对脚本开关与导出文件，第二次启动加载无清单的中文文件名脚本，第三次从另一个有自己配置和数据的临时目录启动。测试会检查空的 `save/` 缺失时能否重建，以及启动时是否误读或改写了工作目录的配置。便携包不含授权记录、玩家数据、后端测试 DLL 或服务端。安装位置需要允许写入 `save/` 和 `TeeWeave/`。
+
+如需包含玩家插件的便携体验包，给上面的打包命令追加 `--collection --center --wiki`。这会预装玩家插件、插件中心和选装示例，全部关闭。验证这一版时给 `portable_smoke.py` 追加 `--collection`，检查默认开关、脚本内容与配套指南。独立包和总包从同一份源码生成，操作见[客户端插件](客户端插件.md)。
+
+在已经构建的测试客户端和触控测试扩展上，运行以下脚本可分别检查搜索和确认、设置迁移及 DLL 信任、双击按键和回环服消息。统一使用临时副本和隔离桌面。
+
+```bat
+python -B qmclient_scripts/integration/browser_smoke.py --driver Vulkan
+python -B qmclient_scripts/integration/upgrade_smoke.py --driver OpenGL
+python -B qmclient_scripts/integration/repeat_smoke.py --driver Vulkan
+```
 
 ## 独立 SDK 接入验证
 

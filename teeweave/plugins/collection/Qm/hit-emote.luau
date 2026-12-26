@@ -1,11 +1,15 @@
 -- id=qm.hit-emote
 -- name=Qm 受击随机表情
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=组队与社交
+-- description=检测到其他玩家锤击，或附近同时出现爆炸和受伤事件时，在游戏里发送随机表情。
+-- usage=爆炸模式根据位置推断，服务器没有受伤事件时不会触发，无法区分自己的榴弹。
+-- parameters=触发来源、表情间隔 (秒)
+-- tags=qm_random_emote_on_hit
 -- permissions=game.emote
+-- required=game.emote
 
--- 检测到其他玩家锤击，或附近同时出现爆炸和受伤事件时，在游戏里发送随机表情。
--- 操作 爆炸模式根据位置推断，服务器没有受伤事件时不会触发，无法区分自己的榴弹。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "触发来源", 1, "锤击|爆炸|两者"),

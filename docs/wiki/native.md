@@ -35,6 +35,9 @@ SDK/
 [mod]
 id=lesson.math
 name=Lesson Math
+category=开发示例
+description=向使用方提供计算二维向量长度的原生服务。
+usage=仅在核对 DLL 后信任并启用。搭配原生服务测试脚本使用。
 version=1.0
 library=LessonMath.dll
 default=0
@@ -147,6 +150,9 @@ copy out-lesson\LessonMath.dll ..\TeeWeave\mods\lesson-math\
 -- id=lesson.consumer
 -- requires=lesson.math
 -- name=原生服务测试
+-- category=开发示例
+-- description=用 3 和 4 调用原生向量长度服务。
+-- usage=需要启用 Lesson Math。在 F1 里检查 LessonMath 5。
 
 local answer = weave.lesson.math.length(3, 4)
 assert(answer == 5, "长度服务应返回 5")

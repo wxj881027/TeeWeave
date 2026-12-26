@@ -1,9 +1,13 @@
 -- id=tater.trail
 -- name=Tater 角色拖尾
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=按固定时间间隔记录角色轨迹，支持渐隐、收尖、跟随角色颜色、速度分色和随机色。
+-- usage=移动时出现轨迹。可选择是否显示其他玩家的轨迹，再调长度、宽度、渐隐、收尖和配色。
+-- parameters=范围、宽度、轨迹长度、不透明度 (%)、渐隐、收尖、颜色来源、配色
+-- tags=tc_tee_trail
 
--- 按固定时间间隔记录角色轨迹，支持渐隐、收尖、跟随角色颜色、速度分色和随机色。
 local o = weave.options
 local cfg = {
     others = o.choice("others", "范围", 1, "自己|所有人"),

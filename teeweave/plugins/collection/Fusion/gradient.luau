@@ -1,11 +1,15 @@
 -- id=fusion.gradient
 -- name=Fusion 皮肤光谱
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=用两端颜色给身体贴图染色，可同步脚部色彩和身后光晕。
+-- usage=使用双端线性渐变。脚部使用尾色，不改变联机皮肤。
+-- parameters=角色范围、起点色、终点色、渐变方向、动画速度 (%)、着色强度 (%)、同步双脚、光晕 (%)
+-- tags=fc_skin_gradient
 -- permissions=render.style
+-- required=render.style
 
--- 用两端颜色给身体贴图染色，可同步脚部色彩和身后光晕。
--- 操作 使用双端线性渐变。脚部使用尾色，不改变联机皮肤。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

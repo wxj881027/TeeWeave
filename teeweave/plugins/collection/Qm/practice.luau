@@ -1,11 +1,18 @@
 -- id=qm.practice
 -- name=Qm 本地练习
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.practice,camera.control,render.style
+-- category=练习与保护
+-- description=在隔离的练习世界控制角色、双人换手、试武器、存点、回点或向瞄准方向移动。真实服务器时间继续。
+-- usage=先给「进入或退出练习」绑定空闲键，存点、回点和换手等按需绑定。用同一键退出，必要时在 F1 输入 tw_practice_exit。镜头和原世界角色淡化各需授权。公开状态和手动存点通知默认关闭，只向其他插件提供练习状态和手动保存的槽号。
+-- parameters=练习角色、存点槽、冻结自动回点、允许已授权的练习自救插件协作、允许已授权插件读取练习轨迹、公开练习状态和手动存点通知、冻结等待 (Tick)、死亡格回点、位移距离、移动后速度、练习武器、镜头跟随、服务器角色不透明度 (%)、练习角色大小、手持武器、练习角色不透明度 (%)、配色
+-- tags=qm_fast_practice_show_main_world
+-- permissions=game.bind,game.practice,camera.control,render.style
+-- required=game.bind,game.practice
+-- actions=qm.practice|进入或退出练习,qm.save|存点,qm.load|回点,qm.origin|回到起点,qm.swap|双人换手,qm.move|向瞄准方向移动,qm.equip|切换练习武器
+-- groups=duo|练习世界,share|插件协作,delay|回点和操作,follow|镜头和外观
+-- needs=server|render.style,follow|camera.control
 
--- 在隔离的练习世界控制角色、双人换手、试武器、存点、回点或向瞄准方向移动。真实服务器时间继续。
--- 操作 绑定 +tw_action qm.practice 开关。其余动作 qm.save、qm.load、qm.origin、qm.swap、qm.move、qm.equip，均以 +tw_action 绑定。F1 输入 tw_practice_exit 可强制退出，镜头和原世界角色淡化分别需要 camera.control、render.style，可选。
 local o = weave.options
 local cfg = {
     duo = o.choice("duo", "练习角色", 1, "有分身时带上|仅受控角色|必须双人"),
@@ -13,6 +20,7 @@ local cfg = {
     rescue = o.choice("rescue", "冻结自动回点", 1, "关|自己冻结|两人都冻结"),
     share = o.choice("share", "允许已授权的练习自救插件协作", 1, "关|开"),
     track = o.choice("track", "允许已授权插件读取练习轨迹", 1, "关|开"),
+    notify = o.choice("notify", "公开练习状态和手动存点通知", 1, "关|开"),
     delay = o.slider("delay", "冻结等待 (Tick)", 100, 10, 500),
     death = o.choice("death", "死亡格回点", 1, "开|关"),
     aim = o.slider("aim", "位移距离", 160, 32, 1000),
@@ -26,7 +34,7 @@ local cfg = {
     color = o.choice("color", "配色", 1, "薄荷|琥珀|薰衣草|蔷薇|冰蓝|雪白"),
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
-if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.practice") then print("等待授权 game.practice") return end
 
 local d = weave.draw
@@ -64,6 +72,23 @@ local function aim(angle)
     return math.cos(angle), math.sin(angle)
 end
 local p = weave.practice
+-- 单独征得玩家同意后才共享状态。存点只广播槽号，不共享坐标或角色轨迹。
+-- 由所有者在自己的回调内刷新状态。调用服务的其他脚本无需拥有练习控制权限。
+local sharedActive = false
+weave.provide("qm.practice.status", "->number", function()
+    if cfg.notify ~= 2 then return -1 end
+    return if sharedActive then 1 else 0
+end, "未公开时返回 -1，未练习时返回 0，正在练习时返回 1。按帧刷新。")
+weave.event("qm.practice.saved", "number", "仅通知已公开的手动存点。参数为槽号 1 至 4。")
+
+local function saved(slot)
+    if cfg.notify ~= 2 then return end
+    -- 订阅者报错不能中断存点或终止当前练习。
+    if not pcall(weave.emit, "qm.practice.saved", slot) then
+        print("已存点，但未能通知其他插件")
+    end
+end
+
 if weave.allowed("render.style") then
     weave.on("render.players",function()
         if not p.active() or cfg.server>=100 then return end
@@ -72,11 +97,12 @@ if weave.allowed("render.style") then
     end)
 end
 weave.on("options.changed",function(key, value)
+    if key == "notify" then sharedActive = value == 2 and p.active() end
     if key == "share" and p.active() then p.share_rescue(value == 2) end
     if key == "track" and p.active() then p.share_track(value == 2) end
 end)
 local since, lastRescue
-local function reset() since,lastRescue = nil,nil end
+local function reset() since,lastRescue,sharedActive = nil,nil,false end
 weave.on("session.reset",reset)
 local function current()
     local main = p.player(0)
@@ -100,7 +126,7 @@ local keys = {
     ["qm.practice"]=true, ["qm.save"]=true, ["qm.load"]=true, ["qm.origin"]=true,
     ["qm.swap"]=true, ["qm.equip"]=true, ["qm.move"]=true,
 }
-weave.on("game.action",function(key, down)
+weave.on("game.binding",function(key, down)
     -- 其他插件也能触发按键。整条调用链必须获准，且只响应本插件的动作。
     if not down or not keys[key] or not weave.allowed("game.practice") then return end
     if key == "qm.practice" then
@@ -113,6 +139,7 @@ weave.on("game.action",function(key, down)
             return
         end
         reset()
+        sharedActive = true
         p.share_rescue(cfg.share == 2)
         p.share_track(cfg.track == 2)
         report("已进入本地练习")
@@ -120,7 +147,10 @@ weave.on("game.action",function(key, down)
     end
     if not p.active() then return end
     if key == "qm.save" then
-        if p.save(cfg.slot) then report("已存点") end
+        if p.save(cfg.slot) then
+            report("已存点")
+            saved(cfg.slot)
+        end
     elseif key == "qm.load" then recover(cfg.slot)
     elseif key == "qm.origin" then recover(0)
     elseif key == "qm.swap" then
@@ -147,7 +177,8 @@ local function danger(a)
     return false
 end
 weave.on("frame",function()
-    if not p.active() then return end
+    sharedActive = p.active()
+    if not sharedActive then return end
     local a,b = p.player(0),p.player(1)
     local here = if a[12] == 1 then a else b
     if not here[1] then p.stop() reset() return end

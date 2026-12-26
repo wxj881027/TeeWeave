@@ -1,10 +1,13 @@
 -- id=qm.checkpoint-guide
 -- name=Qm 检查点指引
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=搜索附近未取得的传送检查点，在地图上画出可通行的折线路径。靠近回传格时改变线色。
+-- usage=只分析静态地图，动态开关未计入。路线按格子相邻关系计算，无法保证角色能完成跳跃。
+-- parameters=搜索半径（格）、冻结区域、线宽、警示距离（格）、不透明度 (%)、配色
+-- tags=qm_checkpoint_guide
 
--- 搜索附近未取得的传送检查点，在地图上画出可通行的折线路径。靠近回传格时改变线色。
--- 操作 只分析静态地图，动态开关未计入。路线按格子相邻关系计算，无法保证角色能完成跳跃。
 local o = weave.options
 local cfg = {
     radius = o.slider("radius", "搜索半径（格）", 26, 4, 32),

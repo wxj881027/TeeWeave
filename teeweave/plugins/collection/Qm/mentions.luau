@@ -1,11 +1,17 @@
 -- id=qm.mentions
 -- name=Qm 只看相关聊天
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=隐藏其他玩家没有提到自己的公开消息。可同时保留分身、好友或额外称呼。
+-- usage=其他称呼可填 朋友的称呼|另一个名字 。仅过滤原版已允许显示的他人公聊，系统消息、队聊、私聊和自己的消息保持不变。保留好友发言才需要联系人权限。填好后点「应用」。
+-- parameters=识别 @名字、匹配边界、分身称呼和发言、好友发言、大小写
+-- tags=qm_chat_related_only
 -- permissions=chat.filter,game.contacts
+-- required=chat.filter
+-- texts=aliases|其他称呼
+-- needs=friends|game.contacts
 
--- 隐藏其他玩家没有提到自己的公开消息。可同时保留分身、好友或额外称呼。
--- 操作 F1 输入 tw_text qm.mentions aliases 朋友的称呼|另一个名字 。仅涉及原版已允许显示的他人公聊，系统消息、队聊、私聊和自己的消息保持不变。保留好友发言才需要 game.contacts。
 local o = weave.options
 local cfg = {
     at = o.choice("at", "识别 @名字", 1, "开|关"),

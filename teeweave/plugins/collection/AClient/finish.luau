@@ -1,11 +1,15 @@
 -- id=aclient.finish
 -- name=AClient 材质着色
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=基于角色原色计算粉彩、亮漆、金属、霓虹和哑光效果。亮漆和金属可随运动产生扫光。
+-- usage=无自定义颜色时使用指定配色。与同时要求身体变色的插件冲突时回到原色。
+-- parameters=角色范围、材质、强度 (%)、动态反光、反光速度 (%)、同步脚部、配色
+-- tags=ac_tee_finish_mode
 -- permissions=render.style
+-- required=render.style
 
--- 基于角色原色计算粉彩、亮漆、金属、霓虹和哑光效果。亮漆和金属可随运动产生扫光。
--- 操作 无自定义颜色时使用指定配色。与同时要求身体变色的插件冲突时回到原色。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

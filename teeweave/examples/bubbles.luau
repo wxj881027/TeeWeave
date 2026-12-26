@@ -1,5 +1,12 @@
 -- id=example.bubbles
 -- name=公开聊天气泡
+-- version=1.1.0
+-- author=TeeWeave
+-- category=聊天工具
+-- description=将收到的公开聊天显示在发言者头顶。只在本机绘制。
+-- usage=打开专属面板调整气泡时长、字号和样式，在游戏中收到公开聊天后查看。
+-- parameters=显示时长、字号、气泡底色
+-- tags=气泡 聊天 文字
 
 local draw = weave.draw
 local durations = {2, 4, 8, 12}

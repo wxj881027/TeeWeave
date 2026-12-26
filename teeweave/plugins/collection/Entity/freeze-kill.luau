@@ -1,11 +1,15 @@
 -- id=entity.freeze-kill
 -- name=Entity 冻结自杀
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=练习与保护
+-- description=持续冻结后代你请求自杀。默认要求已起跑、角色静止且视野内没有队友。可能丢失整场进度。
+-- usage=每次连续冻结最多请求一次。不会绕过自杀保护。服务器练习队、本地练习和复制动作期间停用。
+-- parameters=冻结等待 (毫秒)、生效范围、要求静止、同队在视野内、冻结条件
+-- tags=ec_freeze_kill
 -- permissions=game.kill
+-- required=game.kill
 
--- 持续冻结后代你请求自杀。默认要求已起跑、角色静止且视野内没有队友。可能丢失整场进度。
--- 操作 每次连续冻结最多请求一次。不会绕过自杀保护。服务器练习队、本地练习和复制动作期间停用。
 local o = weave.options
 local cfg = {
     wait = o.slider("wait", "冻结等待 (毫秒)", 1500, 250, 10000),

@@ -1,11 +1,15 @@
 -- id=qm.accept-invite
 -- name=Qm 自动接受组队邀请
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=组队与社交
+-- description=收到有效的服务器邀请时请求加入该队。默认只在公共队时接受。
+-- usage=识别 DDNet 标准英文邀请，服务器仍有最终决定权。
+-- parameters=当前队伍、冷却（秒）
+-- tags=qm_auto_accept_team_invite
 -- permissions=game.team
+-- required=game.team
 
--- 收到有效的服务器邀请时请求加入该队。默认只在公共队时接受。
--- 操作 识别 DDNet 标准英文邀请，服务器仍有最终决定权。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "当前队伍", 1, "仅公共队|允许切换队伍"),

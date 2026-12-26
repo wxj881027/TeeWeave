@@ -1,11 +1,16 @@
 -- id=arghena.auto-shield
 -- name=Arghena 本地防刷屏
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=根据短时间的连续发言、提及、入队后发言和频繁改名累计分数。达到阈值时限时隐藏公开聊天，可选隐藏表情。
+-- usage=好友豁免需要 game.contacts，隐藏表情需要 render.style。默认不隔离刚进服的玩家。仅在内存维护，切图或禁用即清除。
+-- parameters=聊天分数阈值、表情分数阈值、临时屏蔽 (秒)、新玩家观察期 (秒)、安静多久减分 (秒)、好友豁免
+-- tags=tc_arghena_auto_shield
 -- permissions=chat.filter,game.contacts,render.style
+-- required=chat.filter
+-- needs=friends|game.contacts,emote|render.style
 
--- 根据短时间的连续发言、提及、入队后发言和频繁改名累计分数。达到阈值时限时隐藏公开聊天，可选隐藏表情。
--- 操作 好友豁免需要 game.contacts，隐藏表情需要 render.style。默认不隔离刚进服的玩家。仅在内存维护，切图或禁用即清除。
 local o = weave.options
 local cfg = {
     threshold = o.slider("threshold", "聊天分数阈值", 6, 1, 20),

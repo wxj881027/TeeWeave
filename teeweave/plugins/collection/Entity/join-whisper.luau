@@ -1,11 +1,16 @@
 -- id=entity.join-whisper
 -- name=Entity 指定玩家进服私聊
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=在指定名字的玩家加入当前服务器时发送一条自定义私聊。
+-- usage=分别填写目标的完整昵称和私聊正文并点「应用」。已有玩家不会收到进服消息。
+-- parameters=最短间隔 (秒)
+-- tags=ec_auto_notify_on_join
 -- permissions=chat.direct
+-- required=chat.direct
+-- texts=target|目标的完整昵称,message|私聊正文
 
--- 在指定名字的玩家加入当前服务器时发送一条自定义私聊。
--- 操作 F1 输入 tw_text entity.join-whisper target 玩家名，再用 tw_text entity.join-whisper message 消息正文。已有玩家不会收到进服消息。
 local o = weave.options
 local cfg = {
     cooldown = o.slider("cooldown", "最短间隔 (秒)", 30, 5, 600),

@@ -1,11 +1,16 @@
 -- id=qm.gores-rescue
 -- name=Qm Gores 落水求救
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=受控角色连续冻结后，向最近的未冻队友私聊一次。每次落水只选择一次接收人。
+-- usage=填写私聊正文并点「应用」，例如「请帮一下」。只联系当前可见、队伍一致的真实玩家。
+-- parameters=冻结后等待（秒）、求救冷却（秒）、使用条件
+-- tags=qm_gores_rescue_enabled
 -- permissions=chat.direct
+-- required=chat.direct
+-- texts=message|求救私聊
 
--- 受控角色连续冻结后，向最近的未冻队友私聊一次。每次落水只选择一次接收人。
--- 操作 tw_text qm.gores-rescue message 请帮一下。只使用当前可见、队伍一致的真实玩家。
 local o = weave.options
 local cfg = {
     delay = o.slider("delay", "冻结后等待（秒）", 3, 1, 15),

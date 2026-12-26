@@ -1,11 +1,15 @@
 -- id=best.tilt
 -- name=Best 动态倾斜镜头
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=镜头
+-- description=随本地角色横向速度平滑倾斜世界，静止时回正。准星跟随投影，HUD 保持水平。
+-- usage=需要相机授权。转动时裁掉画面边缘以填满窗口。调整过渡速度或减小角度可以减轻眩晕。
+-- parameters=最大倾斜角 (度)、过渡速度、满角速度 (格/秒)、倾斜方向
+-- tags=bc_dynamic_camera
 -- permissions=camera.control
+-- required=camera.control
 
--- 随本地角色横向速度平滑倾斜世界，静止时回正。准星跟随投影，HUD 保持水平。
--- 操作 需要相机授权。转动时裁掉画面边缘以填满窗口。调整过渡速度或减小角度可以减轻眩晕。
 local o = weave.options
 local cfg = {
     strength = o.slider("strength", "最大倾斜角 (度)", 6, 1, 30),

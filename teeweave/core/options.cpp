@@ -53,7 +53,7 @@ int ReadValue(const SOption &Option, std::string_view Saved)
 TwValue Declare(CCatalog &Catalog, SInstance &Owner, const TwValue *pArgs, bool Choice)
 {
 	if(!Owner.m_Loading || Owner.m_vOptions.size() >= SOption::MAX_OPTIONS)
-		return TwError("declare at most 32 options while loading the mod");
+		return TwError("declare at most 128 options while loading the mod");
 	const auto Key = Text(pArgs[0]);
 	if(Key.empty() || Key.size() > 48 || Key.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") != Key.npos ||
 		std::any_of(Owner.m_vOptions.begin(), Owner.m_vOptions.end(), [&](const auto &O) { return O.m_Key == Key; }))
@@ -101,9 +101,17 @@ TwValue Declare(CCatalog &Catalog, SInstance &Owner, const TwValue *pArgs, bool 
 }
 }
 
+bool SOption::Available(const SMod &Mod) const
+{
+	for(const auto &[Key, Permission] : Mod.m_vNeeds)
+		if(Key == m_Key && !Mod.Allows(Permission))
+			return false;
+	return true;
+}
+
 void CRegistry::RegisterOptions()
 {
-	Add("options.slider", "string,string,number,number,number->number", "", "During load: key, label, integer default, min, max. Returns saved value or default. Up to 32 options.", {nullptr,
+	Add("options.slider", "string,string,number,number,number->number", "", "During load: key, label, integer default, min, max. Returns saved value or default. Up to 128 options.", {nullptr,
 		[](void *pUser, const TwCall *pCall) {
 			auto &Host = *static_cast<CRegistry *>(pUser);
 			return Declare(Host.m_Catalog, *Host.m_apChain[Host.m_Depth - 1], pCall->args, false);

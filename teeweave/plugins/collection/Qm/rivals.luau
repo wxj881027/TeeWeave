@@ -1,11 +1,16 @@
 -- id=qm.rivals
 -- name=Qm 对手过滤
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=按私有名单或已标为对手的玩家过滤公开聊天。可选将这些玩家换为本地默认皮肤。
+-- usage=填入 名字一|名字二 并点「应用」，清空可移除。按精确昵称匹配，无法保证玩家身份。过滤公开聊天、读取对手、替换外观各需授权。默认皮肤还需授权读取已安装皮肤。
+-- parameters=匹配范围、公开消息、外观
+-- tags=qm_warlist_block_enemy_chat
 -- permissions=chat.filter,game.contacts,render.style,assets.skin
+-- texts=names|对手昵称
+-- needs=chat|chat.filter,skin|render.style
 
--- 按私有名单或已标为对手的玩家过滤公开聊天。可选将这些玩家换为本地默认皮肤。
--- 操作 在 F1 用 tw_text qm.rivals names 名字一|名字二 设置名单，默认空，输入 - 清除。按精确昵称匹配，不保证玩家身份。过滤公开聊天、读取对手、替换外观各需授权。
 local o = weave.options
 local cfg = {
     source = o.choice("source", "匹配范围", 1, "自填名单|游戏对手|两者任一"),

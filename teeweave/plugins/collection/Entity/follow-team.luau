@@ -1,11 +1,16 @@
 -- id=entity.follow-team
 -- name=Entity 跟随指定玩家入队
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=组队与社交
+-- description=指定的在线玩家加入非公共队伍后，请求加入同一队。手动离队后等对方再次换队。
+-- usage=填好目标的完整昵称后点「应用」。重名时跳过，锁队时可能需要邀请。
+-- parameters=跟随角色、初次见到目标
+-- tags=ec_auto_join_team
 -- permissions=game.team
+-- required=game.team
+-- texts=target|目标的完整昵称
 
--- 指定的在线玩家加入非公共队伍后，请求加入同一队。手动离队后等对方再次换队。
--- 操作 F1 输入 tw_text entity.follow-team target 玩家名。按完整名字匹配，重名时跳过。锁队可能需要邀请。
 local o = weave.options
 local cfg = {
     slot = o.choice("slot", "跟随角色", 1, "本体|分身|两者"),

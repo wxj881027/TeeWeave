@@ -1,4 +1,5 @@
 #include "bridge.h"
+#include "browser.h"
 
 #include <base/str.h>
 #include <base/time.h>
@@ -70,7 +71,7 @@ bool CMenus::RenderTeeWeaveManager(CUIRect MainView, const char *pFeedback)
 	// 在宿主过滤。脚本只知道匹配行号，看不到搜索框中的原始输入。
 	std::array<double, tw::CCatalog::MAX_MODS> aRows, aStates;
 	size_t Count = 0, Matches = 0;
-	const char *pQuery = m_TwManagerSearch.GetString();
+	const auto &Browser = TwBrowser();
 	for(const auto &Mod : Catalog.Mods())
 	{
 		const bool Backend = std::find(Mod.m_vReplaces.begin(), Mod.m_vReplaces.end(), "backend") != Mod.m_vReplaces.end();
@@ -83,10 +84,11 @@ bool CMenus::RenderTeeWeaveManager(CUIRect MainView, const char *pFeedback)
 			aStates[Count] = Mod.m_Trusted && Mod.m_Error.empty() ? 3 : 2;
 		else
 			aStates[Count] = Running ? 1 : 2;
+		if(Running && Browser.NeedsBinding(Mod))
+			aStates[Count] = 2;
+		if(Browser.m_vIndex[Count].Matches(Browser.m_vTerms))
+			aRows[Matches++] = double(Count + 1);
 		++Count;
-		if(!*pQuery || str_find_nocase(Mod.m_Id.c_str(), pQuery) || str_find_nocase(Mod.m_Name.c_str(), pQuery) ||
-			str_find_nocase(Mod.m_Native ? "DLL" : Mod.m_Runtime.c_str(), pQuery))
-			aRows[Matches++] = double(Count);
 	}
 	Frame.m_Rows = {aRows.data(), Matches};
 	Frame.m_States = {aStates.data(), Count};
@@ -114,12 +116,17 @@ bool CMenus::RenderTeeWeaveManager(CUIRect MainView, const char *pFeedback)
 		break;
 	}
 	case EAction::CUSTOM:
-		OpenTeeWeave(Action.m_Id.c_str());
-		m_TwCustomOptions = true;
+		str_copy(m_aTwOptions, Action.m_Id.c_str());
+		break;
+	case EAction::REVIEW:
+		if(const auto *pMod = Catalog.Find(Action.m_Id))
+			TwBrowser().Review(*pMod, !pMod->m_Enabled || pMod->MissingRequired());
 		break;
 	case EAction::DETAILS:
-		str_copy(m_aTwSelected, Action.m_Id.c_str());
-		m_TwManagerSearch.Deactivate();
+		TwBrowser().Focus(Action.m_Id.c_str(), false);
+		TwBrowser().m_Category.m_Selected.clear();
+		TwBrowser().m_Source.m_Selected.clear();
+		TwBrowser().m_Filter = 0;
 		m_TwOriginal = true;
 		break;
 	case EAction::NONE:

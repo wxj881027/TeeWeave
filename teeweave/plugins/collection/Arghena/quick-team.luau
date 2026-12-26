@@ -1,11 +1,16 @@
 -- id=arghena.quick-team
 -- name=Arghena 快速组队
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.team
+-- category=组队与社交
+-- description=按键加入当前队或第一个空队。可带分身，确认入队后再申请锁队。
+-- usage=给「组队或取消等待」绑定空闲键。按一次组队，再按一次取消等待锁队。队内有第三人时不接管。需要服务器练习时由你手动发送 /practice。
+-- parameters=指定队伍 (0 自动)、带上分身、到齐后锁队
+-- tags=cl_quick_join_team
+-- permissions=game.bind,game.team
+-- required=game.bind,game.team
+-- actions=arghena.team|组队或取消等待
 
--- 按键加入当前队或第一个空队。可带分身，确认入队后再申请锁队。
--- 操作 绑定 +tw_action arghena.team。再次按下可取消等待锁队。队内有第三人时不接管。需要服务器练习时由你手动发送 /practice。
 local o = weave.options
 local cfg = {
     id = o.slider("id", "指定队伍 (0 自动)", 0, 0, 63),
@@ -13,7 +18,7 @@ local cfg = {
     lock = o.choice("lock", "到齐后锁队", 1, "开|关"),
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
-if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.team") then print("等待授权 game.team") return end
 
 local function teams()
@@ -25,8 +30,8 @@ end
 local pending
 local function cancel() pending=nil end
 weave.on("session.reset",cancel)
-weave.on("control.lost",cancel)
-weave.on("game.action",function(key,down)
+weave.on("game.binding_lost",cancel)
+weave.on("game.binding",function(key,down)
     if not down or key~="arghena.team" then return end
     if pending then cancel() return end
     local c=weave.world.clock()

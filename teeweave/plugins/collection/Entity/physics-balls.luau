@@ -1,11 +1,16 @@
 -- id=entity.physics-balls
 -- name=Entity 物理球
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input
+-- category=世界特效
+-- description=本地模拟会反弹、相撞、受角色推动的球。地图死亡格可清除球，不改变玩家物理。
+-- usage=默认生成三颗球，变更数量后重新生成。若要按键加球或清空，另授予按键权限并绑定相应动作。
+-- parameters=初始数量、半径、弹性 (%)、重力 (%)、角色推力 (%)、死亡格、外观、配色
+-- tags=ec_physic_balls_kill_border
+-- permissions=game.bind
+-- actions=entity.ball|加一颗球,entity.clear|清空球
+-- groups=count|物理模拟,skin|球体外观
 
--- 本地模拟会反弹、相撞、受角色推动的球。地图死亡格可清除球，不改变玩家物理。
--- 操作 默认生成三颗球，变更数量重建。若要按键加球，授权 game.input 后绑定 +tw_action entity.ball 或 +tw_action entity.clear。
 local o = weave.options
 local cfg = {
     count = o.slider("count", "初始数量", 3, 0, 16),
@@ -34,8 +39,8 @@ local function add(p)
     if weave.map.solid(x, y) then x, y = p[2], p[3] end
     table.insert(balls, {x, y, math.cos(dir) * 240, -180 + 140 * math.sin(dir)})
 end
-if weave.allowed("game.input") then
-    weave.on("game.action", function(action, pressed)
+if weave.allowed("game.bind") then
+    weave.on("game.binding", function(action, pressed)
         if not pressed then return end
         if action == "entity.clear" then table.clear(balls) return end
         local p = weave.world.actor(weave.game.local_id())

@@ -40,16 +40,16 @@ end
 do
     local f = scenario("Qm/split")
     f.clock[5], f.groups = 2, {5,0,2,0,3,1}
-    f.emit("game.action", "qm.split", true)
+    f.emit("game.binding", "qm.split", true)
     assert(f.actions[1][3] ~= f.actions[2][3] and f.actions[1][3] > 1)
     local main = f.actions[1][3]
     f.groups = {5, main, 2, 9, 3, 1}
     f.tick(170)
     assert(#f.actions == 3 and f.calls.lock[1] == 0)
-    f.emit("game.action", "qm.split", true)
+    f.emit("game.binding", "qm.split", true)
     assert(#f.actions == 4 and f.calls.join[1] == 0 and f.calls.join[2] == 0)
     f.limit, f.groups = 3, {5,0,2,0,3,1}
-    f.emit("game.action", "qm.split", true)
+    f.emit("game.binding", "qm.split", true)
     assert(#f.actions == 4)
 end
 
@@ -271,7 +271,7 @@ do
 end
 
 do
-    local f=scenario("Qm/regex")
+    local f=scenario("Qm/word-filter", {regex_on=1,literal_on=2})
     local function rule(pattern) f.emit("options.text","pattern",pattern) end
     local function hidden(line)
         table.clear(f.calls)
@@ -285,7 +285,7 @@ do
     assert(hidden("广告3") and f.storage.pattern=="^(广告|推广)[0-9]+$")
     rule("a(b|cd)?e")
     assert(hidden("no: Ae") and hidden("abe!") and hidden("acDE") and not hidden("abcde"))
-    f.change("case",2)
+    f.change("regex_case",2)
     assert(not hidden("AbE"))
     rule("\\w+\\s+[^a-z]\\d+\\.")
     assert(hidden("hello  茶4.") and not hidden("hi  a3."))
@@ -295,7 +295,7 @@ do
     assert(hidden("猫猫犬") and hidden("犬") and not hidden("猫"))
     rule("^.好$")
     assert(hidden("你好") and not hidden("你们好"))
-    f.change("action",2)
+    f.change("regex_action",2)
     assert(not hidden("你好") and hidden("你们好"))
     rule("-")
     assert(not hidden("保留"))
@@ -310,4 +310,59 @@ do
         f.emit("vote.submitted",-1)
         assert(denied and not f.calls.send or not denied and f.calls.send[1]=="正在跑图")
     end
+end
+
+do
+    local f = scenario("Qm/follow")
+    f.emit("options.text", "other", "ignored")
+    assert(#f.actions == 0)
+    f.emit("options.text", "player", "7")
+    assert(f.calls.watch)
+    f.race = {20, 12, 0, 1, 50}
+    f.clock[5], f.clock[6] = 6, 1
+    for state = 0, 4 do f.emit("follow.update", state, 300) end
+    assert(not f.calls.connect)
+    f.emit("follow.update", 5, 0)
+    assert(f.calls.connect)
+    f.emit("session.reset")
+    f.change("delay", 3)
+    f.emit("follow.update", 5, 2.99)
+    assert(#f.actions == 2)
+    f.emit("follow.update", 5, 3)
+    assert(#f.actions == 3)
+    f.emit("options.text", "follow", "-")
+    assert(f.calls.stop)
+
+    local denied = scenario("Qm/follow", nil, {["network.follow"] = true})
+    denied.emit("options.text", "follow", "Some Player")
+    denied.emit("follow.update", 5, 30)
+    assert(#denied.actions == 0)
+end
+
+do
+    local f = scenario("Qm/word-filter", {action = 3})
+    f.emit("options.text", "words", "广告")
+    f.emit("options.text", "pattern", "^广告[0-9]+$")
+    local function check(line, operation)
+        table.clear(f.actions)
+        f.emit("chat.review", 7, line)
+        if operation then
+            assert(#f.actions == 1 and f.actions[1][1] == operation)
+        else
+            assert(#f.actions == 0)
+        end
+    end
+    check("广告123", "mask")
+    f.change("regex_on", 1)
+    check("广告123", "hide")
+    check("广告正文", "mask")
+    f.change("literal_on", 2)
+    check("广告正文")
+    check("广告123", "hide")
+    f.change("regex_action", 2)
+    check("广告123")
+    check("广告正文", "hide")
+    f.emit("options.text", "pattern", "-")
+    assert(f.storage.pattern == "" and f.storage.words == "广告")
+    check("广告正文")
 end

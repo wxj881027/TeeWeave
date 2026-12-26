@@ -1,11 +1,15 @@
 -- id=qm.pause-fade
 -- name=Qm 暂停角色淡化
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=按暂停角色的中心和四角采样地图，降低危险区域内暂停角色的原有不透明度。
+-- usage=只作用于地图中的暂停角色。不会隐藏名字、计分板或回放幽灵。
+-- parameters=保留原透明度 (%)、区域、检测范围
+-- tags=qm_paused_spectator_fade
 -- permissions=render.style
+-- required=render.style
 
--- 按暂停角色的中心和四角采样地图，降低危险区域内暂停角色的原有不透明度。
--- 操作 只作用于地图中的暂停角色。不会隐藏名字、计分板或回放幽灵。
 local o = weave.options
 local cfg = {
     alpha = o.slider("alpha", "保留原透明度 (%)", 40, 0, 100),

@@ -1,9 +1,13 @@
 -- id=fusion.black-frost
 -- name=Fusion 黑霜碎晶
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=深色晶片在身边交错公转，快速移动时向后偏移。可设置常驻或只在冻结时出现。
+-- usage=选择常驻或仅冻结时显示，可分别设置角色范围、晶片数量、速度和发光。
+-- parameters=生效角色、时机、晶片数量、尺寸 (%)、轨道速度 (%)、冰尘、蓝色辉光 (%)、不透明度 (%)、配色
+-- tags=fc_black_frost_enabled
 
--- 深色晶片在身边交错公转，快速移动时向后偏移。可设置常驻或只在冻结时出现。
 local o = weave.options
 local cfg = {
     duo = o.choice("duo", "生效角色", 1, "当前控制|本体和分身"),

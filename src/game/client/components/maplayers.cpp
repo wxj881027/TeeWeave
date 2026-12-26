@@ -129,6 +129,7 @@ void CMapLayers::OnRender()
 	{
 		Params.m_SkipDetail = GameClient()->m_pTeeWeave->Skip(tw::EFilter::DETAIL);
 		Params.m_SkipQuads = GameClient()->m_pTeeWeave->Skip(tw::EFilter::QUADS);
+		Params.m_TileRange = GameClient()->m_pTeeWeave->Range(tw::CBridge::ERange::TILES);
 	}
 	m_MapRenderer.Render(Params);
 }

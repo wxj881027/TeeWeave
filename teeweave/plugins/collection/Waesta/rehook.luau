@@ -1,11 +1,16 @@
 -- id=waesta.rehook
 -- name=Waesta 持续重钩
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.control
+-- category=输入控制
+-- description=按住动作键并持续按钩，在钩索自动断开后短暂松钩，随后重试原方向或附近可钩墙面。
+-- usage=给「按住重钩」绑定空闲键。重试时仍需玩家按住原版钩键。
+-- parameters=重试方向、左右扫描角度、重试间隔 (Tick)
+-- tags=wc_auto_rehook
+-- permissions=game.input,game.control,game.bind
+-- required=game.input,game.control,game.bind
+-- actions=waesta.rehook|按住重钩
 
--- 按住动作键并持续按钩，在钩索自动断开后短暂松钩，随后重试原方向或附近可钩墙面。
--- 操作 绑定 +tw_action waesta.rehook。重试时仍需玩家按住原版钩键。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "重试方向", 1, "维持原方向|邻近墙面"),
@@ -14,13 +19,15 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.rehook" then held = down end
 end)
 

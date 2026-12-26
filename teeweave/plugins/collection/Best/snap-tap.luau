@@ -1,10 +1,15 @@
 -- id=best.snap-tap
 -- name=Best Snap Tap
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=输入控制
+-- description=左右同时按下时优先最后按下的方向，释放后恢复仍然按住的方向。
+-- usage=沿用原版左右键。按住左键再按右键时转向右边，松开右键后继续向左。切换延迟为 0 时立即切换。
+-- parameters=双按时切换延迟 (ms)
+-- tags=bc_snap_tap
 -- permissions=game.input,game.control
+-- required=game.input,game.control
 
--- 左右同时按下时优先最后按下的方向，释放后恢复仍然按住的方向。
 local o = weave.options
 local cfg = {
     delay = o.slider("delay", "双按时切换延迟 (ms)", 0, 0, 200),

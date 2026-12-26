@@ -147,6 +147,78 @@ class CScript
 		return 0;
 	}
 
+	// 按需构造具名快照。原始数据仍走公开注册表；批量热路径继续提供 world.actors。
+	static void ActorTable(lua_State *pLua, const double *p, double Tick)
+	{
+		lua_createtable(pLua, 0, 20);
+		const auto Number = [&](const char *pKey, double Value) {
+			lua_pushnumber(pLua, Value);
+			lua_setfield(pLua, -2, pKey);
+		};
+		const auto Flag = [&](const char *pKey, bool Value) {
+			lua_pushboolean(pLua, Value);
+			lua_setfield(pLua, -2, pKey);
+		};
+		const auto Point = [&](const char *pKey, size_t Offset) {
+			lua_createtable(pLua, 0, 2);
+			Number("x", p[Offset]);
+			Number("y", p[Offset + 1]);
+			lua_setfield(pLua, -2, pKey);
+		};
+		Number("id", p[0]);
+		Point("position", 1);
+		Point("velocity", 3);
+		Number("angle", p[5]);
+		Number("direction", p[6]);
+		Number("weapon", p[7]);
+		Number("attackTick", p[8]);
+		Number("jumped", p[9]);
+		Number("hookState", p[10]);
+		Point("hookEnd", 11);
+		Number("hookedId", p[13]);
+		Number("team", p[14]);
+		Number("freezeEnd", p[15]);
+		Number("flags", p[16]);
+		Number("freezeStart", p[17]);
+		const auto Flags = p[16] >= 0 && p[16] < 256 ? int(p[16]) : 0;
+		Flag("frozen", (Flags & 3) || p[15] == -1 || (p[15] > 0 && p[15] > Tick));
+		Flag("deepFrozen", Flags & 1);
+		Flag("liveFrozen", Flags & 2);
+		Flag("solo", Flags & 4);
+	}
+
+	template<bool All, bool Local>
+	static int Players(lua_State *pLua)
+	{
+		const auto &Api = Self(pLua).m_Api;
+		const auto Clock = Api.call(Api.ctx, "world.clock", nullptr, 0);
+		const auto Tick = Clock.type == TW_NUMBERS && Clock.data && Clock.size ? *static_cast<const double *>(Clock.data) : 0.;
+		TwValue Id = TwNil();
+		if constexpr(Local)
+			Id = Api.call(Api.ctx, "game.local_id", nullptr, 0);
+		else if constexpr(!All)
+			Id = TwNumber(luaL_checknumber(pLua, 1));
+		const auto Rows = All ? Api.call(Api.ctx, "world.actors", nullptr, 0) :
+			(Id.type == TW_NUMBER && Id.number >= 0 ? Api.call(Api.ctx, "world.actor", &Id, 1) : TwNil());
+		constexpr size_t Fields = 18;
+		const auto Count = Rows.type == TW_NUMBERS && Rows.data && !(Rows.size % Fields) && Rows.size <= Fields * 128 ? Rows.size / Fields : 0;
+		const auto *p = static_cast<const double *>(Rows.data);
+		if constexpr(All)
+		{
+			lua_createtable(pLua, int(Count), 0);
+			for(size_t i = 0; i < Count; ++i)
+			{
+				ActorTable(pLua, p + Fields * i, Tick);
+				lua_rawseti(pLua, -2, int(i + 1));
+			}
+		}
+		else if(Count == 1)
+			ActorTable(pLua, p, Tick);
+		else
+			lua_pushnil(pLua);
+		return 1;
+	}
+
 	static int Allowed(lua_State *pLua)
 	{
 		const auto &Api = Self(pLua).m_Api;
@@ -379,6 +451,7 @@ class CScript
 		lua_newtable(pLua);
 		const luaL_Reg aFunctions[] = {
 			{"on", Bind<false>}, {"provide", Bind<true>}, {"call", Call<false>}, {"log", Log},
+			{"player", Players<false, false>}, {"players", Players<true, false>}, {"localPlayer", Players<false, true>},
 			{"allowed", Allowed}, {"event", Event}, {"emit", Call<true>}, {nullptr, nullptr}};
 		luaL_register(pLua, nullptr, aFunctions);
 		lua_pushstring(pLua, Api.id);
@@ -430,6 +503,7 @@ class CScript
 	}
 
 public:
+	size_t Heap() const { return m_Used; }
 	explicit CScript(const TwApi &Api) : m_Api(Api) {}
 	~CScript()
 	{
@@ -464,6 +538,11 @@ public:
 
 	static void Destroy(void *pState) { delete static_cast<CScript *>(pState); }
 };
+}
+
+size_t TwLuauHeap(const void *pState, TwUnload Destroy)
+{
+	return pState && Destroy == CScript::Destroy ? static_cast<const CScript *>(pState)->Heap() : 0;
 }
 
 extern "C" int TwLuauLoad(const TwApi *pApi, void **ppState)

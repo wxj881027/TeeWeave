@@ -1,11 +1,15 @@
 -- id=qm.auto-lock
 -- name=Qm 自动锁队
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=组队与社交
+-- description=加入有效队伍后计时，对同一个队伍只锁一次。离队、换队和断开会取消待处理请求。
+-- usage=开启时已在队伍中也会计时。0 秒代表立即请求，服务器可拒绝锁队。
+-- parameters=锁队延迟（秒）、范围、成员条件
+-- tags=qm_auto_team_lock
 -- permissions=game.team
+-- required=game.team
 
--- 加入有效队伍后计时，对同一个队伍只锁一次。离队、换队和断开会取消待处理请求。
--- 操作 开启时已在队伍中也会计时。0 秒代表立即请求，服务器可拒绝锁队。
 local o = weave.options
 local cfg = {
     delay = o.slider("delay", "锁队延迟（秒）", 5, 0, 30),

@@ -1,10 +1,14 @@
 -- id=best.enchantment
 -- name=Best 角色流光
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=在角色和持有武器的位置绘制移动光纹。皮肤与武器可分别开启，只影响本地画面。
+-- usage=按角色和武器的几何范围绘制，不读取原版纹理像素。自定义皮肤和武器动画可能与光纹错开。
+-- parameters=角色范围、角色光纹、武器光纹、图案、密度、纹路角度、纹路宽度 (%)、流速 (%)、不透明度 (%)、光晕强度 (%)、配色
+-- tags=bc_enchantment
+-- groups=scope|角色和武器,pattern|光纹样式,alpha|亮度和颜色
 
--- 在角色和持有武器的位置绘制移动光纹。皮肤与武器可分别开启，只影响本地画面。
--- 操作 按角色和武器的几何范围绘制，不读取原版纹理像素。自定义皮肤和武器动画可能与光纹错开。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

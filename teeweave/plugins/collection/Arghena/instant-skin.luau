@@ -1,11 +1,15 @@
 -- id=arghena.instant-skin
 -- name=Arghena 换肤即时预览
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=更换本地 0.6 皮肤后，在服务器返回新外观之前先套用已安装的皮肤，同时在角色处扬起烟雾。
+-- usage=仅本地 0.6 皮肤生效，不代发换肤请求。如果服务器指定了不同的皮肤，预览会延续到配置一致或插件关闭。
+-- parameters=应用角色、烟雾颗数、上升强度、不透明度 (%)
+-- tags=tc_arghena_instant_skin_swap
 -- permissions=render.style,assets.skin
+-- required=render.style,assets.skin
 
--- 更换本地 0.6 皮肤后，在服务器返回新外观之前先套用已安装的皮肤，同时在角色处扬起烟雾。
--- 操作 仅本地 0.6 皮肤生效，不代发换肤请求。如果服务器指定了不同的皮肤，预览会延续到配置一致或插件关闭。
 local o = weave.options
 local cfg = {
     target = o.choice("target", "应用角色", 1, "本体和分身|仅本体|仅分身"),

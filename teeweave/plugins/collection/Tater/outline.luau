@@ -1,9 +1,13 @@
 -- id=tater.outline
 -- name=Tater 地图边界描线
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=地图
+-- description=给实体墙、禁钩墙、冻结、解冻、死亡和传送区域描外轮廓，自动拼接相邻格子。
+-- usage=选择需要描边的格子类型，再调整线宽和配色。相邻同类格子的公共边不重复绘制。
+-- parameters=墙体、冻结与解冻、传送区、死亡区、线宽、不透明度 (%)、色板
+-- tags=tc_outline
 
--- 给实体墙、禁钩墙、冻结、解冻、死亡和传送区域描外轮廓，自动拼接相邻格子。
 local o = weave.options
 local cfg = {
     solid = o.choice("solid", "墙体", 1, "区分可钩和禁钩|统一描线|关"),

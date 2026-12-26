@@ -1,10 +1,13 @@
 -- id=fusion.tile-entry
 -- name=Fusion 视野入场动画
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=地图
+-- description=镜头移动或缩放时，对刚进入视野的实体格做淡入、错码或拼合动画。
+-- usage=绘制附加动画，底层地图保持可见。视野超过 8192 格时暂停以控制负载。
+-- parameters=入场方式、动画速度 (%)、拼合距离 (格)、错码间隔 (ms)、同时绘制上限、配色、不透明度 (%)
+-- tags=fc_tile_animations
 
--- 镜头移动或缩放时，对刚进入视野的实体格做淡入、错码或拼合动画。
--- 操作 绘制附加动画，底层地图保持可见。视野超过 8192 格时暂停以控制负载。
 local o = weave.options
 local cfg = {
     style = o.choice("style", "入场方式", 1, "淡入|错码|拼合"),

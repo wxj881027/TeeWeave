@@ -1,6 +1,6 @@
 # 五份参考插件怎么用
 
-便携包附带五份默认关闭的脚本，组合成四个可见效果。先在 `tw_settings` 启用目标，修改参数用「选项」。脚本源码副本在 `SDK/examples/`，客户端实际读取的是 `TeeWeave/mods/`。
+便携包附带五份默认关闭的脚本，组合成四个可见效果。先在 `tw_settings` 启用目标，在「使用与设置」修改参数或打开自绘面板。脚本源码副本在 `SDK/examples/`，客户端实际读取的是 `TeeWeave/mods/`。
 
 ## 分身小窗
 
@@ -60,6 +60,9 @@ tw_options freeze.hud
 ```luau
 -- id=learn.freeze
 -- name=我的掉水计数
+-- category=开发示例
+-- description=显示当前角色的进入冻结次数。
+-- usage=先启用掉水计数服务，再进入地图观察。
 -- requires=freeze.stats
 
 weave.on("hud.draw", function(w, h)

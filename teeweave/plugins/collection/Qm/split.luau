@@ -1,18 +1,23 @@
 -- id=qm.split
 -- name=Qm 双人分队
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.team
+-- category=组队与社交
+-- description=按键让本体和分身分入两个空闲队，再按一次请求恢复之前的队伍。
+-- usage=给「分队或恢复」绑定空闲键。先连好分身。队伍占用、锁队和换队冷却由服务器判定。禁用时不会发送恢复指令。
+-- parameters=分队后锁队、再次触发
+-- tags=qm_solo_split_restore_team
+-- permissions=game.bind,game.team
+-- required=game.bind,game.team
+-- actions=qm.split|分队或恢复
 
--- 按键让本体和分身分入两个空闲队，再按一次请求恢复之前的队伍。
--- 操作 绑定 +tw_action qm.split，先连好分身。队伍占用、锁队和换队冷却由服务器判定。禁用时不会发送恢复指令。
 local o = weave.options
 local cfg = {
     lock = o.choice("lock", "分队后锁队", 1, "开|关"),
     restore = o.choice("restore", "再次触发", 1, "恢复原队|都回公共队"),
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
-if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.team") then print("等待授权 game.team") return end
 
 local function teams()
@@ -23,7 +28,7 @@ end
 local saved, target, since, locked
 local function reset() saved, target, since, locked = nil, nil, nil, nil end
 weave.on("session.reset", reset)
-weave.on("game.action", function(action, down)
+weave.on("game.binding", function(action, down)
     if action ~= "qm.split" or not down then return end
     local c = weave.world.clock()
     if not c[4] or c[4] < 0 or c[5] < 0 then reset() return end

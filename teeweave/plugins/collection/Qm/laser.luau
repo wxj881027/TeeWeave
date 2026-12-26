@@ -1,9 +1,13 @@
 -- id=qm.laser
 -- name=Qm 脉冲激光
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=给当前连接快照中的激光加发光边缘、明亮内芯和可选的圆头。
+-- usage=在世界中出现激光时生效。脉冲幅度为 0 时保留固定亮度，可调内芯宽度和端点形状。
+-- parameters=脉冲速度 (%)、脉冲幅度 (%)、内芯宽度、线头、不透明度 (%)、配色
+-- tags=qm_laser_enhanced
 
--- 给当前连接快照中的激光加发光边缘、明亮内芯和可选的圆头。
 local o = weave.options
 local cfg = {
     speed = o.slider("speed", "脉冲速度 (%)", 100, 10, 300),

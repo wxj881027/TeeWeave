@@ -1,11 +1,16 @@
 -- id=tater.finish-name
 -- name=Tater 终点临时改名
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=游戏工具
+-- description=本体或分身接近终点时，临时切换到玩家自己填写的公开名字。仅支持 0.6。
+-- usage=填写新名字并点「应用」，最多 15 字节。默认未设置。服务器可能拒绝或延迟，不能保证成绩归属。
+-- parameters=终点搜索半径 (格)、生效角色、复原时机
+-- tags=tc_change_name_near_finish
 -- permissions=profile.alias
+-- required=profile.alias
+-- texts=name|新名字
 
--- 本体或分身接近终点时，临时切换到玩家自己填写的公开名字。仅支持 0.6。
--- 操作 F1 输入 tw_text tater.finish-name name 新名字。默认未设置，15 字节以内。服务器可能拒绝或延迟，不能保证成绩归属。
 local o = weave.options
 local cfg = {
     radius = o.slider("radius", "终点搜索半径 (格)", 10, 1, 32),

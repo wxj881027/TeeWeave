@@ -1,10 +1,13 @@
 -- id=qm.moving
 -- name=Qm 动态机关实体
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=地图
+-- description=在实体层中还原带机关标记的移动四边形。冻结、解冻、死亡、停止和可钩性分色，跟随原图的包络和视差。
+-- usage=按 QFr、QUnFr、QDeath、QStopa、QCfrm、QHook、QUnHook 识别。默认只在实体比例 100% 时显示。普通模式的 water 命名可能只是美术，需手动开启。结果不参与碰撞。
+-- parameters=显示条件、含 water 的图层和图片、机关范围、墙体、区域、描边宽度、不透明度 (%)、最多四边形
+-- tags=qm_moving_tiles_entities
 
--- 在实体层中还原带机关标记的移动四边形。冻结、解冻、死亡、停止和可钩性分色，跟随原图的包络和视差。
--- 操作 按 QFr、QUnFr、QDeath、QStopa、QCfrm、QHook、QUnHook 识别。默认只在实体比例 100% 时显示。普通模式的 water 命名可能只是美术，需手动开启。结果不参与碰撞。
 local o = weave.options
 local cfg = {
     where = o.choice("where", "显示条件", 1, "全实体|任意实体比例|始终"),

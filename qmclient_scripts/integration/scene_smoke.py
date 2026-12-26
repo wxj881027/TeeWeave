@@ -40,7 +40,7 @@ def check_frame(path, visible):
 
 
 def check_subject(path, main_in_corner):
-    # 两人已走到不同位置。主身 bluekitty 的红帽应当且只当控制分身时出现在窗内中心。
+    # 两人已走到不同位置。主身 santa_bluekitty 的红帽应当且只当控制分身时出现在窗内中心。
     # 同一帧主画面中心的红色标记应与小窗互斥，防止两边复制同一相机也能通过检查。
     with Image.open(path) as shot:
         pixels = shot.convert("RGB")
@@ -87,7 +87,8 @@ def run(build, driver):
                 "gfx_screen_width 1920", "gfx_screen_height 1080", "gfx_backgroundrender 1",
                 "cl_refresh_rate 120", "cl_refresh_rate_inactive 120", "gfx_refresh_rate 120",
                 "cl_show_welcome 0", "cl_motd_time 0", "cl_download_skins 0", "cl_show_start_menu_images 0",
-                "player_name Willow", "dummy_name Cedar", "player_skin bluekitty", "dummy_skin broulik",
+                # 固定使用随包皮肤。关闭节日替换，避免红帽标记依赖系统日期或同时出现在两人头上。
+                "events 0", "player_name Willow", "dummy_name Cedar", "player_skin santa_bluekitty", "dummy_skin default",
                 "cl_languagefile languages/simplified_chinese.txt", "br_indicate_finished 0",
                 "cl_showchat 0", "cl_showhud_score 0", f"gfx_backend {driver}",
                 f"gfx_gl_major {v}", f"gfx_gl_minor {v}", f"connect 127.0.0.1:{port}",

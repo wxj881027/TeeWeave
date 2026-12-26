@@ -53,7 +53,21 @@ function scenario(name, params, denied)
         end
     end
     local function localId() return f.clock[4 + f.clock[6]] end
+    f.services, f.publicEvents, f.messages = {}, {}, {}
     local w = {
+        provide = function(id, signature, fn)
+            assert(not f.services[id])
+            f.services[id] = {signature = signature, call = fn}
+        end,
+        event = function(id, signature)
+            assert(not f.publicEvents[id])
+            f.publicEvents[id] = signature
+        end,
+        emit = function(id, ...)
+            assert(f.publicEvents[id])
+            table.insert(f.messages, {id, ...})
+            f.emit(id, ...)
+        end,
         on = function(event, cb)
             if not events[event] then events[event] = {} end
             table.insert(events[event],cb)
@@ -86,6 +100,7 @@ function scenario(name, params, denied)
         w.control[k] = f.record(k)
     end
     f.groups, f.contacts, f.storage = {}, {}, {}
+    w.follow = {watch = f.record("watch"), stop = f.record("stop"), connect = f.record("connect")}
     w.game.contacts = function() return f.contacts end
     w.world.teams = function() return f.groups end
     w.world.team_limit = function() return f.limit or 64 end
@@ -136,8 +151,9 @@ function scenario(name, params, denied)
     w.camera = {aspect=f.record("aspect"),center=f.record("center"),pan=f.record("pan"),zoom=f.record("zoom"),roll=f.record("roll")}
     w.profile = {alias=f.record("alias")}
     w.chat.whisper_from = f.record("whisper")
-    w.sound = {mute=f.record("mute")}
+    w.sound = {mute=f.record("mute"), gain=f.record("gain")}
     w.render.hide = f.record("hide")
+    w.render.range = f.record("range")
     w.game.skin = function(id) return (f.skins or {})[id] or "default" end
     f.zones,f.cache,f.holding = {},{},{}
     w.map.overlay = function() return f.overlay or 0 end

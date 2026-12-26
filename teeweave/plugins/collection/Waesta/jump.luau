@@ -1,11 +1,16 @@
 -- id=waesta.jump
 -- name=Waesta 落地连跳
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.control
+-- category=输入控制
+-- description=按住动作键时落地发出一次跳跃，提供静止和水平速度条件。
+-- usage=给「按住连跳」绑定空闲键。松开时停止，不替换玩家的跳跃按键。
+-- parameters=触发条件、最低横速
+-- tags=wc_auto_jump
+-- permissions=game.input,game.control,game.bind
+-- required=game.input,game.control,game.bind
+-- actions=waesta.jump|按住连跳
 
--- 按住动作键时落地发出一次跳跃，提供静止和水平速度条件。
--- 操作 绑定 +tw_action waesta.jump。松开时停止，不替换玩家的跳跃按键。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "触发条件", 1, "落地|静止|达到最低速度"),
@@ -13,13 +18,15 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.jump" then held = down end
 end)
 

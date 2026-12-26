@@ -16,6 +16,9 @@ F1 执行 `tw_api` 会生成你这份客户端实际加载的 `TeeWeave/api.md` 
 | `weave.on(name, callback)` | 初始化时订阅事件 |
 | `weave.provide(name, signature, callback, doc?, permission?)` | 声明服务。函数签名形如 `number,number->number`，名称以自己的 ID 加点开头 |
 | `weave.event(name, signature, doc?, permission?)` | 声明事件。事件签名只写参数类型，如 `string,number` |
+| `weave.localPlayer()` | 当前控制的角色，未出生或不可用时为 `nil`。可读 `position.x`、`velocity.y`、`weapon`、`frozen` 等字段 |
+| `weave.player(id)` | 指定角色的具名数据表，不可见时返回 `nil` |
+| `weave.players()` | 当前可用角色的数组。用元素的 `id` 确认身份，勿将下标当成玩家编号 |
 | `weave.emit(name, ...)` | 发出本插件声明的事件 |
 | `weave.call(name, ...)` | 按完整名称调用服务。可处理无法用点号直接访问的名字 |
 
@@ -75,7 +78,7 @@ F1 执行 `tw_api` 会生成你这份客户端实际加载的 `TeeWeave/api.md` 
 | `storage.read(key)` | 私有字符串值，没有对应项则返回 `nil` |
 | `storage.write(key, value)` | 保存字符串，成功返回真。每秒最多尝试 32 次，失败须处理 |
 
-每个 Mod 最多 32 个标准参数。自定义私有键请避开 `tw.options`。详见 [参数面板](options.md)。
+每个 Mod 最多 128 个标准参数。`tw.options` 和 `tw.bindings` 保留给宿主。详见 [参数面板](options.md)。
 
 ## 常用绘制
 
@@ -121,7 +124,10 @@ F1 执行 `tw_api` 会生成你这份客户端实际加载的 `TeeWeave/api.md` 
 | 函数或事件 | 参数与结果 | 权限 |
 | --- | --- | --- |
 | `game.input` 事件 | 按键编号、按下状态、按键名称 | `game.input` |
-| `game.action` 事件 | 玩家绑定的动作名和按下状态 | `game.input` |
+| `game.binding` 事件 | 分配给本插件的动作名、按下状态。用 `-- actions=插件ID.动作|标签` 声明 | `game.bind` |
+| `game.binding_lost` 事件 | 不带参数。游戏失焦或停止接收输入时清除长按、连按状态 | `game.bind` |
+| `game.action` 事件 | 兼容未声明动作的老脚本，已声明的动作只发给本插件 | `game.input` |
+| `options.text` 事件 | 本插件收到明确提交的文本键和值，最多分别为 48 和 512 字节。重置时为 `-` | |
 | `game.key_down(name)` | 游戏持有输入时查询指定按键 | `game.input` |
 | `game.weapon(n)` | 请求 1 至 5 号武器，布尔结果 | `game.weapon` |
 | `chat.message` 事件 | 已接收的公开玩家消息，玩家 ID 和原文 | |
@@ -156,14 +162,14 @@ F1 执行 `tw_api` 会生成你这份客户端实际加载的 `TeeWeave/api.md` 
 
 回调依次收到 `w, h, mx, my, click, held, release, wheel, zh, dt, rows, states, focus, feedback`。宽高和指针坐标使用内容区本地单位。不可交互时指针为 -1，滚轮向上为正，`zh` 表示中文，`dt` 单位为秒。`focus` 是从原版页返回时建议选中的 ID，`feedback` 是宿主保存或导出的提示。返回 `true` 才能保留页面和请求，返回假或抛错都会退回原版。
 
-`rows` 是宿主搜索结果的一组行号。`states` 按所有行号列出状态，0 关闭、1 运行、2 停止、3 重启生效、4 重启停用。行号从 1 开始，只在本次回调有效。跨帧保留选中对象要用 ID。不要记录用户的搜索词，宿主只传入匹配结果。
+`rows` 是宿主搜索结果的一组行号。`states` 按所有行号列出状态，0 关闭、1 运行、2 需处理（停止、缺依赖、待绑定等）、3 重启生效、4 重启停用。行号从 1 开始，只在本次回调有效。跨帧保留选中对象要用 ID。宿主只传入匹配结果，不传搜索词。
 
 | 调用 | 返回与约定 |
 | --- | --- |
-| `manager.field(row, key)` | 字符串。支持 `id`、`name`、`version`、`runtime`、`requires`。不提供目录路径、私有存储或授权摘要 |
+| `manager.field(row, key)` | 字符串。支持 `id`、`name`、`version`、`runtime`、`requires`、`description`、`usage`、`parameters`、`category`、`author`、`tags`。不提供目录路径、私有存储或授权摘要 |
 | `manager.info(row)` | 数组依次为是否开启、标准参数数目、是否有自定义面板、能否直接开关、申请的权限总数。标记为 0 或 1 |
 | `manager.option(row, i)` | 第 i 项的当前值、最小值、最大值、默认值、选项数。选项数为 0 时画滑块 |
 | `manager.label(row, i, j)` | j 为 0 取标题，1 到选项数取对应选项文字 |
-| `manager.request(row, action, i, value)` | 布尔值表示是否进入待处理队列。`set` 需要参数编号和范围内的整数值。`reset`、`toggle`、`custom`、`details` 后面两项传 0 |
+| `manager.request(row, action, i, value)` | 布尔值表示是否进入待处理队列。`set` 需要参数编号和范围内的整数值。`reset`、`toggle`、`custom`、`details`、`review` 后面两项传 0 |
 
-参数编号同样从 1 开始。请求必须对应搜索结果中的有效目标，一次按下和松开最多发出一个请求。客户端等回调成功结束才实际执行，请在下一帧重新查询。`toggle` 适用于不要求额外权限且不替换组件的 Luau 插件，也允许页面停用自己。其他开关使用 `details` 转到原版页。`custom` 打开目标自己的绘制面板。
+参数编号从 1 开始。请求必须对应搜索结果中的有效目标，一次按下和松开最多发出一个请求。客户端等回调成功结束才实际执行，请在下一帧重新查询。`toggle` 适用于不要求额外权限且不替换组件的 Luau 插件，也允许页面停用自己。`review` 请求客户端显示审核窗口，无法替玩家授予权限。`details` 打开内置设置，`custom` 打开目标自己的绘制面板。

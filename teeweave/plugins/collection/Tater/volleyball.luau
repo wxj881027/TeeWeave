@@ -1,10 +1,15 @@
 -- id=tater.volleyball
 -- name=Tater 排球外观
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=在排球地图将冻结角色换成随速度旋转的分色排球，可选全部地图开启。
+-- usage=默认在排球地图生效，选择全部地图可取消地图限制。角色冻结时显示排球，解冻后恢复原外观。
+-- parameters=适用地图、球半径、球色
+-- tags=tc_volleyball_better_ball
 -- permissions=render.style
+-- required=render.style
 
--- 在排球地图将冻结角色换成随速度旋转的分色排球，可选全部地图开启。
 local o = weave.options
 local cfg = {
     map = o.choice("map", "适用地图", 1, "排球地图|全部地图"),

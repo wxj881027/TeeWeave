@@ -38,6 +38,7 @@ public:
 		RESET,
 		CUSTOM,
 		DETAILS,
+		REVIEW,
 	};
 	struct SAction
 	{

@@ -1,11 +1,15 @@
 -- id=arghena.duo-path
 -- name=Arghena 双人枪线与榴弹落点
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=同时预览本体和分身的激光反弹、霰弹枪拉力方向及榴弹弹道，独立追踪已射出的榴弹。
+-- usage=只读当前游戏可见的角色、弹丸和活动调参。其他区域、移动目标和传送后的路径不在此预览内。选择按住钩线时才需要输入权限。
+-- parameters=预览角色、激光和榴弹预瞄、激光反弹、霰弹枪拉力、榴弹预瞄、已射出榴弹、线宽、反弹次数上限、配色、分身配色
+-- tags=cl_dummy_grenade_prediction
 -- permissions=game.input
+-- groups=scope|角色和触发条件,beam|轨迹预览,width|线条和配色
 
--- 同时预览本体和分身的激光反弹、霰弹枪拉力方向及榴弹弹道，独立追踪已射出的榴弹。
--- 操作 只读当前游戏可见的角色、弹丸和活动调参。其他区域、移动目标和传送后的路径不在此预览内。选择按住钩线时才需要输入权限。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "预览角色", 2, "本体|两者|分身"),

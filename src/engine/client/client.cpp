@@ -621,6 +621,17 @@ void CClient::GenerateTimeoutCodes(const NETADDR *pAddrs, int NumAddrs)
 
 void CClient::Connect(const char *pAddress, const char *pPassword)
 {
+	ConnectImpl(pAddress, pPassword, false);
+}
+
+void CClient::ConnectPublic(const char *pAddress)
+{
+	// 不消费玩家为下一次手动连接设置的密码，也不沿用上一次连接的口令。
+	ConnectImpl(pAddress, nullptr, true);
+}
+
+void CClient::ConnectImpl(const char *pAddress, const char *pPassword, bool Public)
+{
 	// Disconnect will not change the state if we are already quitting/restarting
 	if(m_State == IClient::STATE_QUITTING || m_State == IClient::STATE_RESTARTING)
 		return;
@@ -702,7 +713,7 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 		net_addr_url_str(&NextAddr, aNextAddr, sizeof(aNextAddr), true);
 		log_debug("client", "resolved connect address '%s' to %s", aBuffer, aNextAddr);
 
-		if(NextAddr == LastAddr)
+		if(!Public && NextAddr == LastAddr)
 		{
 			m_SendPassword = true;
 		}
@@ -729,7 +740,7 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 	m_ConnectionId = RandomUuid();
 	ServerInfoRequest();
 
-	if(m_SendPassword)
+	if(!Public && m_SendPassword)
 	{
 		str_copy(m_aPassword, g_Config.m_Password);
 		m_SendPassword = false;

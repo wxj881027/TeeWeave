@@ -1,11 +1,16 @@
 -- id=arghena.partner
 -- name=Arghena 分身独立操作
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.partner
+-- category=输入控制
+-- description=用独立按键控制未选中的角色移动、跳跃、开火和出钩。可按动作选择同步，也可以锁定瞄准方向。
+-- usage=连好分身，给需要的动作分别绑定空闲键。原版复制动作、分身控制、持续上锤和本地练习优先。
+-- parameters=左右同步、跳跃同步、出钩同步、开火同步、瞄准模式、切换角色
+-- tags=cl_dummy_control_move
+-- permissions=game.input,game.partner,game.bind
+-- required=game.input,game.partner,game.bind
+-- actions=arghena.left|分身向左,arghena.right|分身向右,arghena.jump|分身跳跃,arghena.hook|分身出钩,arghena.fire|分身开火,arghena.lock|锁定瞄准
 
--- 用独立按键控制未选中的角色移动、跳跃、开火和出钩。可按动作选择同步，也可以锁定瞄准方向。
--- 操作 绑定 +tw_action arghena.left、arghena.right、arghena.jump、arghena.hook、arghena.fire 或 arghena.lock。每个动作都加 +tw_action。原版复制动作、分身控制、持续上锤和本地练习优先。
 local o = weave.options
 local cfg = {
     direction = o.choice("direction", "左右同步", 1, "独立|同步|镜像"),
@@ -17,14 +22,16 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.partner") then print("等待授权 game.partner") return end
 
 local held,slot,ax,ay = {},nil,nil,nil
 local accepted = {["arghena.left"]=true,["arghena.right"]=true,["arghena.jump"]=true,["arghena.hook"]=true,["arghena.fire"]=true}
 local function reset() table.clear(held) slot,ax,ay = nil,nil,nil end
 weave.on("control.lost",reset)
+weave.on("game.binding_lost",reset)
 weave.on("session.reset",reset)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "arghena.lock" and down then
         if ax then ax,ay = nil,nil
         else

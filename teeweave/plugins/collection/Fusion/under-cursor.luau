@@ -1,11 +1,15 @@
 -- id=fusion.under-cursor
 -- name=Fusion 指向格描边
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=几何辅助
+-- description=给准星指向的地图格加边框。可以只标实体、特别标出危险格、填充或加柔光。
+-- usage=标记世界格坐标，缩放和动态镜头沿用游戏内的瞄准点。
+-- parameters=标记格子、边线粗细、填充 (%)、发光 (%)、危险格用红色、配色、不透明度 (%)
+-- tags=fc_outline_under_cursor
 -- permissions=game.input
+-- required=game.input
 
--- 给准星指向的地图格加边框。可以只标实体、特别标出危险格、填充或加柔光。
--- 操作 标记世界格坐标，缩放和动态镜头沿用游戏内的瞄准点。
 local o = weave.options
 local cfg = {
     what = o.choice("what", "标记格子", 1, "仅非空|所有格|仅碰撞|仅危险格"),

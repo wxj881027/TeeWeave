@@ -1,11 +1,15 @@
 -- id=qm.water-hammer
 -- name=Qm 水中卡锤高亮
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=冻结时按住锤或钩会给角色染色。其他玩家只使用已经收到的近几帧队友输入。
+-- usage=同时按住时优先用锤的颜色。服务器没有发送输入时不猜测。
+-- parameters=角色范围、卡锤色、卡钩色、作用部位
+-- tags=qm_water_hammer_highlight
 -- permissions=render.style,game.input
+-- required=render.style,game.input
 
--- 冻结时按住锤或钩会给角色染色。其他玩家只使用已经收到的近几帧队友输入。
--- 操作 同时按住时优先用锤的颜色。服务器没有发送输入时不猜测。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 3, "自己|本体和分身|所有人|其他玩家"),

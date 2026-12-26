@@ -1,11 +1,16 @@
 -- id=arghena.flow-edge
 -- name=Arghena 流光轮廓
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=本体和分身的皮肤边缘在两色之间过渡，可追随角色原色、呼吸和扫光。
+-- usage=同一个角色同时使用 Qm「皮肤描边、变色和形变」且请求不同轮廓时，保留原版边线。外发光可独立关闭。
+-- parameters=生效角色、动效、起点色、终点色、跟随皮肤原色、线宽 (十分之一像素)、动画速度 (%)、外发光 (%)、扩散半径、不透明度 (%)
+-- tags=tc_local_tee_outline
 -- permissions=render.style
+-- required=render.style
+-- groups=duo|范围和配色,width|轮廓和发光
 
--- 本体和分身的皮肤边缘在两色之间过渡，可追随角色原色、呼吸和扫光。
--- 操作 同一个角色同时使用 Qm 皮肤描边且请求不同轮廓时，保留原版边线。外发光可独立关闭。
 local o = weave.options
 local cfg = {
     duo = o.choice("duo", "生效角色", 1, "当前控制|本体和分身"),

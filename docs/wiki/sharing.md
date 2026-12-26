@@ -10,6 +10,9 @@
 ```luau
 -- id=learn.motion
 -- name=运动数据服务
+-- category=开发示例
+-- description=将角色运动数据提供给依赖它的脚本。
+-- usage=与运动标签一起使用。单独运行没有画面。
 
 weave.provide("learn.motion.read", "number->numbers", function(id)
     local p = weave.game.player(id)
@@ -30,6 +33,9 @@ end, "Player ID to speed, vx and vy in world units per tick. Empty when absent."
 -- id=learn.badge
 -- requires=learn.motion
 -- name=运动标签
+-- category=开发示例
+-- description=读取运动数据服务并显示角色运动状态。
+-- usage=确保运动数据服务正在运行，进入地图移动角色。
 
 weave.on("hud.draw", function(w, h)
     local values = weave.learn.motion.read(weave.game.local_id())
@@ -58,6 +64,10 @@ end)
 ```luau
 -- id=learn.threshold
 -- name=速度提醒服务
+-- category=开发示例
+-- description=速度越过阈值时向订阅者发出通知。
+-- usage=调整速度阈值，启用速度提醒后进图试跑。
+-- parameters=速度阈值
 
 local limit = weave.options.slider("limit", "速度阈值", 5, 1, 30)
 local above = false
@@ -88,6 +98,9 @@ end)
 -- id=learn.notice
 -- requires=learn.threshold
 -- name=速度提醒
+-- category=开发示例
+-- description=超过设定速度时短暂显示提示。
+-- usage=先启用速度提醒服务，进入地图加速。
 
 local remaining = 0
 weave.on("learn.threshold.crossed", function(speed)
@@ -108,7 +121,16 @@ end)
 
 玩家只想换提示样式时，替换 `learn.notice`。想调速度阈值时，打开 `tw_options learn.threshold`。初次观察到角色时若已超过阈值，上例也会提示一次。若要严格记录连续观测到的变化，参考掉水统计示例中针对第一次采样和角色切换的处理。
 
-## 5. 共享能力的边界
+## 5. 在现成的插件里试一次
+
+`qm.practice` 和选装的 `example.practice-feedback` 演示了如何只分享对方需要的数据。练习插件控制本地副本，另一个脚本只画存点特效。
+
+1. 启用 Qm 本地练习，阅读授权说明，绑定「进入或退出练习」和「存点」。建议在本地服测试，真实服务器的时间仍然继续。
+2. 启用「练习存点星芒」。它通过 `-- requires=qm.practice` 声明依赖，自己无需申请控制权限。
+3. 进入练习后手动存点。默认不会出现星芒。打开练习插件的「公开练习状态和手动存点通知」，再存一次，屏幕中心会出现星芒。可以在特效插件中调整持续时间。
+4. 关闭公开开关。未公开时 `weave.call("qm.practice.status")` 返回 -1，公开时分别用 0 和 1 表示未练习和练习中。`qm.practice.saved` 只发送手动保存成功时的槽号 1 到 4，不含位置或录像。退出练习可按原快捷键或用 F1 输入 `tw_practice_exit`。
+
+## 6. 共享能力的边界
 
 - 服务适合按需读取，事件适合通知变化。依赖要求写真实 Mod ID，文件名和显示名称都不能代替 ID。
 - 每个脚本的表、全局变量和存储独立。通过已注册服务传数据，避免让别的插件改自己的内部表。

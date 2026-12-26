@@ -1,11 +1,16 @@
 -- id=waesta.hang
 -- name=Waesta 挂钩悬停
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.control
+-- category=输入控制
+-- description=按住动作键记录高度。下落时向上方可钩墙面出钩，上升到目标高度时松钩。可选固定挂住。
+-- usage=给「按住悬停」绑定空闲键。玩家手动按钩时让出控制。只在上方可钩时生效。
+-- parameters=模式、最大角度、高度容差、下落阈值
+-- tags=wc_hook_hang
+-- permissions=game.input,game.control,game.bind
+-- required=game.input,game.control,game.bind
+-- actions=waesta.hang|按住悬停
 
--- 按住动作键记录高度。下落时向上方可钩墙面出钩，上升到目标高度时松钩。可选固定挂住。
--- 操作 绑定 +tw_action waesta.hang。玩家手动按钩时让出控制。只在上方可钩时生效。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "模式", 1, "垂直悬停|寻找近墙悬停|一直挂住"),
@@ -15,13 +20,15 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.hang" then held = down end
 end)
 

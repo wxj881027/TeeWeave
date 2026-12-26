@@ -79,6 +79,55 @@ void StorageBudget()
 	CHECK(First.AllowWrite(Start + std::chrono::seconds(1)));
 }
 
+void HostSettingsArePrivate()
+{
+	CAgents F;
+	const auto &Api = F.m_Client.m_Api;
+	for(auto *pKey : {"tw.options", "tw.bindings"})
+	{
+		const TwValue aArgs[] = {TwString(pKey), TwString("untrusted")};
+		const auto Result = Api.call(Api.ctx, "storage.write", aArgs, 2);
+		CHECK(Result.type == TW_BOOL && !Result.number);
+		CHECK(Api.call(Api.ctx, "storage.read", aArgs, 1).type == TW_NIL);
+	}
+	CHECK(!F.m_Client.m_Writes);
+}
+
+void FrameAccounting()
+{
+	tw::SModMetrics M;
+	M.Sample(1, 300);
+	M.Sample(1, 600);
+	M.Sample(2, 700);
+	CHECK(M.m_PeakNs == 900 && M.m_TotalNs == 1600 && M.m_Calls == 3);
+	tw::SDrawBudget B{10000, 9999};
+	CHECK(!B.Exhausted());
+	++B.m_UsedNs;
+	CHECK(B.Exhausted());
+
+	CAgents F;
+	auto &Host = F.m_Host;
+	const auto &Api = F.m_Provider.m_Api;
+	CHECK(Host.Add("tick", "", "", "", {}));
+	CHECK(!Api.on(Api.ctx, "tick", [](void *p, const TwCall *) {
+		++*static_cast<int *>(p);
+		return TwNil();
+	}, &F.m_Calls));
+	Host.Dispatch("tick", {}, nullptr, {});
+	CHECK(F.m_Calls == 1 && Host.Metrics("factory").m_Calls == 0);
+	Host.Profile(true);
+	Host.NextFrame();
+	Host.Dispatch("tick", {}, nullptr, {});
+	CHECK(Host.Metrics("factory").m_Calls == 1 && Host.Metrics("app").m_Calls == 0);
+	CHECK(Host.Metrics("").m_Calls == 1 && Host.Metrics("").m_Frames == 1);
+	Host.NextFrame();
+	CHECK(Host.Metrics("factory").m_Frames == 2);
+	Host.Remove(F.m_Provider);
+	CHECK(Host.Metrics("factory").m_Calls == 0);
+	Host.Profile(false);
+	CHECK(Host.Metrics("").m_Frames == 0 && Host.Metrics("").m_Calls == 0);
+}
+
 void RegistrationAndThread()
 {
 	CAgents F;
@@ -108,6 +157,8 @@ int main()
 	{
 		ObjectLifetime();
 		StorageBudget();
+		HostSettingsArePrivate();
+		FrameAccounting();
 		RegistrationAndThread();
 		std::cout << "Registry tests passed\n";
 		return 0;

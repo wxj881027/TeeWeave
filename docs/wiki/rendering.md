@@ -25,6 +25,9 @@
 ```luau
 -- id=learn.view
 -- name=双视角练习
+-- category=开发示例
+-- description=在主画面中绘制另一个角色的视角。
+-- usage=连接分身，等两个角色进入地图并出生。
 
 weave.on("hud.draw", function(width, height)
     local active = weave.game.connection()
@@ -56,6 +59,9 @@ end)
 ```luau
 -- id=learn.hud
 -- name=最小替换练习
+-- category=开发示例
+-- description=用一行玩家名称替换原版 HUD。
+-- usage=进入地图后查看。停用或选择原版可恢复原有 HUD。
 -- replaces=hud
 -- default=0
 

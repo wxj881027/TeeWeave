@@ -1,11 +1,15 @@
 -- id=best.debounce
 -- name=Best 保留短按
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=输入控制
+-- description=当一次按下和松开发生在同一对输入采样之间时，将动作补入下一次采样。长按仍由玩家控制。
+-- usage=只处理原版左右、跳跃和钩动作。游戏失去焦点或切换角色后放弃旧按下记录，不读取聊天按键。
+-- parameters=短按跳跃、短按出钩、短按移动、最长等待 (毫秒)
+-- tags=bc_input_debounce
 -- permissions=game.input,game.control
+-- required=game.input,game.control
 
--- 当一次按下和松开发生在同一对输入采样之间时，将动作补入下一次采样。长按仍由玩家控制。
--- 操作 只处理原版左右、跳跃和钩动作。游戏失去焦点或切换角色后放弃旧按下记录，不读取聊天按键。
 local o = weave.options
 local cfg = {
     jump = o.choice("jump", "短按跳跃", 1, "保留|忽略"),

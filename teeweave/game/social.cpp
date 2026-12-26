@@ -227,6 +227,32 @@ void CBridge::SubmitActions()
 	ClearActions();
 }
 
+bool CBridge::PlayerText(const char *pId, const char *pKey, const char *pValue)
+{
+	if(!*pId || !*pKey || std::strlen(pKey) > 48 || std::strlen(pValue) > 512 ||
+		!str_utf8_check(pValue) || std::strpbrk(pValue, "\r\n") || !m_Platform.Listening("options.text", pId))
+		return false;
+
+	// 管理页的输入与 tw_text 共用同一份参数校验和定向分发，不执行用户填写的控制台文本。
+	SPlayerText Input{pId, pKey, pValue};
+	auto *pPrevious = m_pPlayerText;
+	m_pPlayerText = &Input;
+	m_Platform.EmitTo(pId, "options.text", {TwString(pKey), TwString(pValue)}, &m_Context);
+	m_pPlayerText = pPrevious;
+	if(!m_Platform.Active(pId))
+		return false;
+	const auto *pMod = m_Platform.Catalog().Find(pId);
+	if(pMod && pMod->Allows("network.follow") && (!str_comp(pKey, "follow") || !str_comp(pKey, "player")) &&
+		!Input.m_FollowSelected && (str_comp(pValue, "-") || m_Follow.m_Owner == pId))
+		return false;
+	auto &Editor = m_BindingEditor;
+	if(pMod && Editor.m_Id == pId)
+		for(size_t i = 0; i < pMod->m_vTexts.size() && i < Editor.m_aTexts.size(); ++i)
+			if(pMod->m_vTexts[i].first == pKey)
+				Editor.m_aTexts[i].m_Loaded = false;
+	return true;
+}
+
 void CBridge::RegisterSocial()
 {
 	m_Platform.Register("chat.drafts", "bool,bool->bool", "chat.drafts", "During tick, retain public or team chat after Escape. The client alone holds text in memory per connection and channel.", [](void *pUser, const TwCall *pCall) {
@@ -251,15 +277,10 @@ void CBridge::RegisterSocial()
 	m_Game.Console()->Register("tw_text", "s[id] s[key] r[value]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *pUser) {
 		auto &Self = *static_cast<CBridge *>(pUser);
 		const char *pId = pResult->GetString(0), *pKey = pResult->GetString(1), *pValue = pResult->GetString(2);
-		if(!*pId || !*pKey || std::strlen(pKey) > 48 || std::strlen(pValue) > 512 || !str_utf8_check(pValue) ||
-			!Self.m_Platform.Listening("options.text", pId))
-		{
+		if(!Self.PlayerText(pId, pKey, pValue))
 			Self.m_Game.Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "teeweave", "Invalid option or mod not accepting text");
-			return;
-		}
-		Self.m_Platform.EmitTo(pId, "options.text", {TwString(pKey), TwString(pValue)}, &Self.m_Context);
 	}, this, "Send a text option to one enabled mod. Do not enter secrets.");
-	m_Platform.Event("options.text", "string,string", "", "Explicit tw_text ID key value from the player, delivered to ID only. Key <=48 bytes, text <=512 bytes.");
+	m_Platform.Event("options.text", "string,string", "", "Explicit Apply in settings or tw_text ID key value, delivered to ID only. Key <=48 bytes, text <=512 bytes. Empty settings use '-' to reset.");
 	m_Platform.Event("team.invited", "number", "game.team", "Team number parsed from a DDNet server invitation. The server message itself remains private.");
 	m_Platform.Event("chat.review", "number,string", "chat.filter", "Visible incoming public chat before display, except your own. Hide only inside this callback.");
 	m_Platform.Event("chat.mention", "number,bool,bool", "chat.respond", "Public mention of your name: author ID, muted/foe, game in background. Does not include muted text.");

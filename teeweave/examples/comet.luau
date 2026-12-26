@@ -1,5 +1,12 @@
 -- id=example.comet
 -- name=星屑拖尾
+-- version=1.1.0
+-- author=TeeWeave
+-- category=世界特效
+-- description=移动时洒下带碰撞的星屑，可以改变粒子密度、配色与速度。
+-- usage=进入地图并移动角色。高帧率下可降低粒子数量，或缩短持续时间。
+-- parameters=粒子数量、粒子大小、持续时间、散开速度、不透明度、配色
+-- tags=粒子 拖尾 星尘
 
 -- 每粒子取三个碰撞样本，一批最多 2048 点。
 local o = weave.options

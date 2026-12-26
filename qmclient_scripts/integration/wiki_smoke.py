@@ -25,6 +25,9 @@ def check_layout(page, file, width, destination, errors):
         if page.locator("article").count() and page.locator("article h1").count() != 1:
             errors.append(f"invalid heading in {file.name}")
         for rel in page.locator("a[href]").evaluate_all("as => as.map(a => a.getAttribute('href'))"):
+            # 允许玩家主动跳转到插件仓库。离线打开站点时仍禁止任何自动联网请求。
+            if rel == "https://github.com/wxj881027/TeeWeave-Mods":
+                continue
             name, _, fragment = rel.partition("#")
             target = file.parent / name if name else file
             if not target.is_file() or file.parent not in target.resolve().parents:

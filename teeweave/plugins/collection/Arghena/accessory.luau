@@ -1,10 +1,14 @@
 -- id=arghena.accessory
 -- name=Arghena 弹性尾饰和耳朵
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=用分段约束模拟摆动惯性、重力和转身。可切换单尾、双耳或双翼，冻结时收紧发光。
+-- usage=纯几何饰品，不读取外部皮肤或纹理。多人范围每帧最多模拟 16 名角色。
+-- parameters=造型、角色范围、关节数、节长、根部高度、偏转角、弹性 (%)、阻尼 (%)、重力 (%)、单节弯曲上限、粗细、遇冻结、光晕、摆速 (%)、配色
+-- tags=tc_accessory_module_enable
+-- groups=shape|外形和角色,spring|摆动与弹性,width|外观细节
 
--- 用分段约束模拟摆动惯性、重力和转身。可切换单尾、双耳或双翼，冻结时收紧发光。
--- 操作 纯几何饰品，不读取外部皮肤或纹理。多人范围每帧最多模拟 16 名角色。
 local o = weave.options
 local cfg = {
     shape = o.choice("shape", "造型", 1, "尾巴|双耳|双翼"),

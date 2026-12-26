@@ -1,6 +1,7 @@
 #ifndef GAME_MAP_RENDER_LAYER_H
 #define GAME_MAP_RENDER_LAYER_H
 
+#include <algorithm>
 #include <cstdint>
 
 using offset_ptr_size = char *;
@@ -44,6 +45,29 @@ public:
 	float m_Height;
 };
 
+// 只缩小绘制的候选区域，保留投影和各组件原有的边缘留白。
+struct CRenderRange
+{
+	float m_Radius = 0.f;
+	float m_Fraction = 1.f;
+
+	bool operator==(const CRenderRange &) const = default;
+
+	void Apply(CScreenRect &Rect) const
+	{
+		if(m_Radius <= 0.f && m_Fraction >= 1.f)
+			return;
+		const float X = Rect.Width() * .5f;
+		const float Y = Rect.Height() * .5f;
+		if(X <= 0.f || Y <= 0.f)
+			return;
+		if(m_Radius > 0.f)
+			Rect.Expand(std::min(0.f, m_Radius - X), std::min(0.f, m_Radius - Y));
+		else
+			Rect.Expand(X * (m_Fraction - 1.f), Y * (m_Fraction - 1.f));
+	}
+};
+
 class CRenderLayerParams
 {
 public:
@@ -60,6 +84,7 @@ public:
 	bool m_DebugRenderTileClips;
 	bool m_SkipDetail = false;
 	bool m_SkipQuads = false;
+	CRenderRange m_TileRange;
 };
 
 class CRenderLayer : public CRenderComponent

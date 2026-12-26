@@ -1,11 +1,16 @@
 -- id=qm.auto-reply
 -- name=Qm 暂离与屏蔽回复
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=公开聊天提及自己时，私聊回复屏蔽的玩家或在切到后台时说明暂离。
+-- usage=在「暂离回复」填「我正在忙」，或在「屏蔽回复」填「我看不到你的消息」，点对应行的「应用」。清空后再点「应用」可恢复默认。
+-- parameters=回复条件、全局冷却（秒）、同一玩家
+-- tags=qm_auto_reply_muted
 -- permissions=chat.respond
+-- required=chat.respond
+-- texts=away|暂离回复,muted|屏蔽回复
 
--- 公开聊天提及自己时，私聊回复屏蔽的玩家或在切到后台时说明暂离。
--- 操作 F1 输入 tw_text qm.auto-reply away 我正在忙 或 tw_text qm.auto-reply muted 我看不到你的消息。值为 - 恢复默认。
 local o = weave.options
 local cfg = {
     mode = o.choice("mode", "回复条件", 1, "后台或屏蔽|仅后台|仅屏蔽"),

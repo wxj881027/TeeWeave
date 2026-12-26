@@ -1,11 +1,16 @@
 -- id=waesta.safety
 -- name=Waesta 冻结与死亡格避险
--- version=1.0.0
+-- version=1.1.0
 -- default=0
--- permissions=game.input,game.control
+-- category=输入控制
+-- description=按住动作键时对比短程路径，危险时才尝试刹车、反向、跳跃或收钩。可选仅标记危险点。
+-- usage=给「按住避险」绑定空闲键。仅有完整的安全候选轨迹时才调整输入。无法预知其他玩家的动作，不保证避开所有危险。
+-- parameters=危险地块、前瞻步数、干预方式、允许使用跳跃、允许收钩、危险落点
+-- tags=wc_avoid_freeze
+-- permissions=game.input,game.control,game.bind
+-- required=game.input,game.control,game.bind
+-- actions=waesta.safety|按住避险
 
--- 按住动作键时对比短程路径，危险时才尝试刹车、反向、跳跃或收钩。可选仅标记危险点。
--- 操作 绑定 +tw_action waesta.safety。仅有完整的安全候选轨迹时才调整输入。无法预知其他玩家的动作，不保证避开所有危险。
 local o = weave.options
 local cfg = {
     hazard = o.choice("hazard", "危险地块", 3, "冻结|死亡|两者"),
@@ -17,6 +22,7 @@ local cfg = {
 }
 weave.on("options.changed", function(key, value) cfg[key] = value end)
 if not weave.allowed("game.input") then print("等待授权 game.input") return end
+if not weave.allowed("game.bind") then print("等待授权 game.bind") return end
 if not weave.allowed("game.control") then print("等待授权 game.control") return end
 
 local d = weave.draw
@@ -47,8 +53,9 @@ end
 local held = false
 local function release() held = false end
 weave.on("control.lost",release)
+weave.on("game.binding_lost",release)
 weave.on("session.reset",release)
-weave.on("game.action",function(key,down)
+weave.on("game.binding",function(key,down)
     if key == "waesta.safety" then held = down end
 end)
 

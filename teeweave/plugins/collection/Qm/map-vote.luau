@@ -1,11 +1,16 @@
 -- id=qm.map-vote
 -- name=Qm 地图投票
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=游戏工具
+-- description=跑图达到指定时间后参与换图投票，跳过已知的自己、好友和队友。
+-- usage=按投票标题分类，0.6 通常无法识别发起人。自定义服务器可能使用其他标题。要发送附言请另授权公开聊天并填写正文，清空可移除。填好后点「应用」。
+-- parameters=最少跑图时间（分钟）、选择、未知发起人、随机地图
+-- tags=qm_auto_vote_when_far
 -- permissions=game.vote,game.contacts,chat.send
+-- required=game.vote,game.contacts
+-- texts=message|投票附言
 
--- 跑图达到指定时间后参与换图投票，跳过已知的自己、好友和队友。
--- 操作 0.6 的发起人通常未知。按投票标题分类，自定义服务器可使用不同标题。可在 F1 输入 tw_text qm.map-vote message 投票附言 ，需额外授权 chat.send。默认空，输入 - 清空。
 local o = weave.options
 local cfg = {
     minutes = o.slider("minutes", "最少跑图时间（分钟）", 5, 0, 180),

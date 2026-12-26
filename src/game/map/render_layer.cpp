@@ -310,6 +310,7 @@ void CRenderLayerTile::RenderTileLayer(const ColorRGBA &Color, const CRenderLaye
 
 	CScreenRect ScreenRect = Graphics()->GetScreen();
 
+	Params.m_TileRange.Apply(ScreenRect);
 	int ScreenRectY0 = std::floor(ScreenRect.m_TopLeft.y / 32);
 	int ScreenRectX0 = std::floor(ScreenRect.m_TopLeft.x / 32);
 	int ScreenRectY1 = std::ceil(ScreenRect.m_BottomRight.y / 32);

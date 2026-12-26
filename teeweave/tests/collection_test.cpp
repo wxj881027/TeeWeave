@@ -26,6 +26,17 @@ void Check(bool Condition, const char *pMessage)
 		throw std::runtime_error(pMessage);
 }
 
+void LocalSounds()
+{
+	tw::SLocalSounds Local;
+	Check(!Local.NearHammer(0, 0), "no hammer swing");
+	Local.m_aHits[1] = {true, 200.f, 300.f};
+	Check(Local.NearHammer(200.f, 396.f), "near dummy");
+	Check(!Local.NearHammer(200.f, 397.f), "unrelated hammer");
+	Local.m_aHits[0] = {true, 205.f, 495.f};
+	Check(Local.NearHammer(210.f, 435.f) && Local.NearHammer(190.f, 280.f), "two simultaneous swings");
+}
+
 void Fire()
 {
 	// 两条连接保持各自的按键计数器。只测试服务器可见的边沿和手动按键交叠。
@@ -169,6 +180,7 @@ int main(int argc, char **ppArgv)
 	{
 		Check(argc >= 3, "collection and suites required");
 		Fire();
+		LocalSounds();
 		Requests();
 		for(int i = 2; i < argc; ++i)
 			Scenarios(ppArgv[1], ppArgv[i]);

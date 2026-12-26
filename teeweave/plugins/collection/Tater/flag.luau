@@ -1,9 +1,13 @@
 -- id=tater.flag
 -- name=Tater 随身旗帜
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=在角色身后绘制随速度飘动的本地旗帜，支持红、蓝两队和按跑图队伍着色。
+-- usage=选择显示旗帜的角色，再选择红队、蓝队或按跑图队伍着色。可调整尺寸和飘动幅度。
+-- parameters=角色范围、旗色、大小 (%)、摆动 (%)
+-- tags=tc_fake_ctf_flags
 
--- 在角色身后绘制随速度飘动的本地旗帜，支持红、蓝两队和按跑图队伍着色。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "角色范围", 1, "自己|本体和分身|所有人|其他玩家"),

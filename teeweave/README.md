@@ -39,7 +39,7 @@ cmake-windows.cmd --build out-map
 
 ## 作为 UI 组件提供者
 
-脚本或 DLL 可在加载期间调用 `options.slider` 和 `options.choice` 声明标准参数，取得已保存值或默认值，随后用 `options.get` 查询。选择项从 1 开始。订阅 `options.changed` 接收成功写入后的键名和值。每个插件最多 32 项。宿主负责排版、翻页、持久化和恢复默认值。`tw.options` 是宿主管理的私有存储键。参见 [参数面板教程](https://wxj881027.github.io/TeeWeave-Docs/options.html)。
+脚本或 DLL 可在加载期间调用 `options.slider` 和 `options.choice` 声明标准参数，取得已保存值或默认值，随后用 `options.get` 查询。选择项从 1 开始。订阅 `options.changed` 接收成功写入后的键名和值。每个插件最多 128 项。宿主负责分组、滚动查看、持久化和恢复默认值。`tw.options` 和 `tw.bindings` 是宿主管理的保留键。参见 [参数面板教程](https://wxj881027.github.io/TeeWeave-Docs/options.html)。
 
 脚本或 DLL 可订阅 `settings.draw`，在自己的选项页调用通用绘制 API。`settings.draw` 传入面板尺寸、相对鼠标位置及按键状态。其他 Mod 可以注册组件服务，在被调用时使用同一绘制上下文。玩家打开哪个面板由宿主决定。标题和返回按钮始终由宿主持有，脚本没有授权确认接口。
 

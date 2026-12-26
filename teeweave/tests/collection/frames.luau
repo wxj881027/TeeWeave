@@ -40,6 +40,7 @@ for name in pairs(plugins) do
         f.emit("world.after_names")
     end
     f.emit("control.lost")
+    f.emit("game.binding_lost")
     f.emit("session.reset")
     assert(not next(f.cache),name.." 未释放地图缓存")
     count += 1

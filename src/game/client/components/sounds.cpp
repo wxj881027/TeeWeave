@@ -200,15 +200,25 @@ void CSounds::PlayAndRecord(int Channel, int SetId, float Volume, vec2 Position)
 
 void CSounds::Play(int Channel, int SetId, float Volume)
 {
-	if(GameClient()->m_pTeeWeave && GameClient()->m_pTeeWeave->Mute(Channel, SetId))
-		return;
+	if(GameClient()->m_pTeeWeave)
+	{
+		const float Gain = GameClient()->m_pTeeWeave->SoundGain(Channel, SetId);
+		if(Gain <= 0.f)
+			return;
+		Volume *= Gain;
+	}
 	PlaySample(Channel, GetSampleId(SetId), 0, Volume);
 }
 
 void CSounds::PlayAt(int Channel, int SetId, float Volume, vec2 Position)
 {
-	if(GameClient()->m_pTeeWeave && GameClient()->m_pTeeWeave->Mute(Channel, SetId))
-		return;
+	if(GameClient()->m_pTeeWeave)
+	{
+		const float Gain = GameClient()->m_pTeeWeave->SoundGain(Channel, SetId);
+		if(Gain <= 0.f)
+			return;
+		Volume *= Gain;
+	}
 	PlaySampleAt(Channel, GetSampleId(SetId), 0, Volume, Position);
 }
 

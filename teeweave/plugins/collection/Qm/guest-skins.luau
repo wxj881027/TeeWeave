@@ -1,11 +1,16 @@
 -- id=qm.guest-skins
 -- name=Qm 访客统一外观
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=仅在当前主世界中把非好友换为同一个本地皮肤。可选择保留好友或同队玩家的外观。
+-- usage=填写已安装的 0.6 皮肤名，例如 default，再点「应用」。保留好友需授权联系人。不想授予时，将「保留原样」改为「仅本体和分身」才能生效。只更换贴图，颜色、名字和聊天仍可见。
+-- parameters=保留原样
+-- tags=qm_streamer_hide_skins
 -- permissions=render.style,assets.skin,game.contacts
+-- required=render.style,assets.skin
+-- texts=skin|访客皮肤名
 
--- 仅在当前主世界中把非好友换为同一个本地皮肤。可选择保留好友或同队玩家的外观。
--- 操作 用 tw_text qm.guest-skins skin default 设置本地 0.6 皮肤。保留好友需联系人权限，未授权时暂停该选项。只更换贴图，颜色、名字和聊天仍可见。
 local o = weave.options
 local cfg = {
     exempt = o.choice("exempt", "保留原样", 1, "好友|好友和同队|仅本体和分身"),

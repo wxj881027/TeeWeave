@@ -77,7 +77,34 @@ enum class EFilter : unsigned
 	SOUND_NOAMMO,
 	SOUND_PICKUP,
 	SOUND_FLAG,
+	SOUND_MAP,
+	OTHER_HOOK,
+	OTHER_HAMMER,
+	OTHER_AIRJUMP,
 	COUNT,
+};
+struct SLocalSounds
+{
+	struct SHammer
+	{
+		bool m_Swing = false;
+		float m_X = 0.f;
+		float m_Y = 0.f;
+	};
+	SHammer m_aHits[2]{};
+	bool m_Attached = false;
+
+	bool NearHammer(float X, float Y) const
+	{
+		for(const auto &Hit : m_aHits)
+		{
+			const float Dx = X - Hit.m_X;
+			const float Dy = Y - Hit.m_Y;
+			if(Hit.m_Swing && Dx * Dx + Dy * Dy <= 96.f * 96.f)
+				return true;
+		}
+		return false;
+	}
 };
 static_assert(unsigned(EFilter::COUNT) <= 32);
 constexpr uint32_t FilterBit(EFilter Filter) { return 1U << unsigned(Filter); }

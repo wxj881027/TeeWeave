@@ -1,10 +1,15 @@
 -- id=best.air-jump
 -- name=Best 二段跳光环
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=检测空中跳跃位的上升沿，脚下的光环向外扩散并淡出。
+-- usage=在空中进行第二次跳跃即可看到光环。默认保留原版粒子，隐藏它们需额外授权过滤特效。
+-- parameters=原版空中跳跃粒子、半径、持续毫秒、宽度、配色
+-- tags=bc_air_jump
 -- permissions=render.filter
+-- needs=original|render.filter
 
--- 检测空中跳跃位的上升沿，脚下的光环向外扩散并淡出。
 local o = weave.options
 local cfg = {
     original = o.choice("original", "原版空中跳跃粒子", 1, "保留|隐藏"),

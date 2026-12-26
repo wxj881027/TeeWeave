@@ -1,11 +1,17 @@
 -- id=qm.qiafen
 -- name=Qm 恰分邀请
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=匹配公开聊天中的完整恰分邀请后，用选定的本体或分身私聊回复。可额外授权临时给名字加「恰」。
+-- usage=填写邀请私聊并点「应用」。临时改名需另授权修改昵称，并打开「末尾加恰」。仅 0.6 支持局内改名，名字不能超过 15 字节。
+-- parameters=回复角色、改名、冷却时间 (秒)
+-- tags=qm_qiafen_enabled
 -- permissions=chat.direct,profile.alias
+-- required=chat.direct
+-- texts=message|邀请私聊
+-- needs=suffix|profile.alias
 
--- 匹配公开聊天中的完整恰分邀请后，用选定的本体或分身私聊回复。可额外授权临时给名字加「恰」。
--- 操作 F1 输入 tw_text qm.qiafen message 文本。临时改名需额外允许 profile.alias，并打开「末尾加恰」。仅 0.6 支持局内改名，名字不能超过 15 字节。
 local o = weave.options
 local cfg = {
     who = o.choice("who", "回复角色", 1, "本体|分身优先"),

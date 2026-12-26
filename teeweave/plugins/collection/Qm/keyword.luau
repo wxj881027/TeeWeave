@@ -1,11 +1,16 @@
 -- id=qm.keyword
 -- name=Qm 关键词自动回复
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=聊天工具
+-- description=收到指定的公开关键词后私聊回复。按完整消息、前缀或字面量包含匹配，不处理私信、服务器消息和自己的发言。
+-- usage=在规则里填 你好=你好呀|在吗=我在 并点「应用」。默认空词表，清空可移除。
+-- parameters=匹配方式、回复角色、冷却时间 (秒)、重复回复
+-- tags=qm_auto_reply_cooldown
 -- permissions=chat.direct
+-- required=chat.direct
+-- texts=rules|关键词和回复
 
--- 收到指定的公开关键词后私聊回复。按完整消息、前缀或字面量包含匹配，不处理私信、服务器消息和自己的发言。
--- 操作 F1 输入 tw_text qm.keyword rules 你好=你好呀|在吗=我在 。用 - 清空规则。默认空词表。
 local o = weave.options
 local cfg = {
     match = o.choice("match", "匹配方式", 1, "整句|开头|包含"),

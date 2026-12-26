@@ -1,9 +1,13 @@
 -- id=arghena.idle-aura
 -- name=Arghena 驻足星环
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=角色停下后逐渐浮现粒子环，移动后淡出。按游戏时间推进，切换控制角色后重新计时。
+-- usage=保持角色静止到设定延迟后出现。可设置停留阈值、环半径和粒子数量。换手时重新等待。
+-- parameters=显示条件、静止时间（秒）、半径、粒子数量、转速 (%)、不透明度 (%)、色彩、配色
+-- tags=tc_arghena_idle_aura
 
--- 角色停下后逐渐浮现粒子环，移动后淡出。按游戏时间推进，切换控制角色后重新计时。
 local o = weave.options
 local cfg = {
     idle = o.choice("idle", "显示条件", 1, "静止后|始终"),

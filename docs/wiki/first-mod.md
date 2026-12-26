@@ -2,7 +2,7 @@
 
 这一课只需要 Windows 记事本和一份能启动的 TeeWeave 开发客户端。我们用一个文件做出能跟随主身和分身切换的速度 HUD。先看见第一行文字，再接游戏数据，最后让玩家自己调位置、颜色和字号。
 
-**先看结果。** 走动时数值跟着变，人物停稳后接近零。打开插件的「选项」，改完参数关掉菜单就能看见变化。退出重开，参数仍在。
+**先看结果。** 走动时数值跟着变，人物停稳后接近零。打开插件的「使用与设置」，改完参数关掉菜单就能看见变化。退出重开，参数仍在。
 
 ![教程成品在游戏中显示角色速度](media/speed.png)
 
@@ -39,6 +39,9 @@
 ```luau
 -- id=learn.speed
 -- name=我的速度表
+-- category=开发示例
+-- description=入门第一步，在主菜单绘制一条问候语。
+-- usage=收起 F1 并离开设置页，在画面上方查看。
 
 print("速度表已经加载")
 
@@ -86,6 +89,9 @@ tw_list
 ```luau
 -- id=learn.speed
 -- name=我的速度表
+-- category=开发示例
+-- description=显示当前控制角色的移动速度。
+-- usage=进入地图移动角色，切换分身后继续观察。
 
 weave.on("hud.draw", function(width, height)
     local id = weave.game.local_id()
@@ -122,6 +128,10 @@ end)
 ```luau
 -- id=learn.speed
 -- name=我的速度表
+-- category=开发示例
+-- description=显示当前控制角色的移动速度，支持调整外观和位置。
+-- usage=进入地图移动角色，用下方参数把速度表放到想要的位置。
+-- parameters=字号、距左侧、距顶部、背景不透明度 (%)、文字颜色
 -- version=1.0
 
 local options = weave.options
@@ -158,7 +168,7 @@ weave.on("hud.draw", function(width, height)
 end)
 ```
 
-输入 `tw_options learn.speed`，收起 F1。把字号从 12 调到 18，文字颜色切为琥珀。点「返回」，收起菜单，观察游戏中的变化。
+输入 `tw_options learn.speed`，收起 F1。把字号从 12 调到 18，文字颜色切为琥珀。收起菜单，观察游戏中的变化。
 
 ![速度表的五项设置](media/speed-options.png)
 

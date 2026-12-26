@@ -1,9 +1,13 @@
 -- id=qm.team-glow
 -- name=Qm 队伍光晕
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=根据 DDTeam 队伍编号为角色绘制不同颜色的渐隐光晕，可单独设置零队。
+-- usage=加入 DDTeam 后按队号着色。对零队的显示可单独设置，按需调整光晕强度和半径。
+-- parameters=应用范围、零队颜色、强度 (%)、光晕半径、配色
+-- tags=qm_team_tee_glow
 
--- 根据 DDTeam 队伍编号为角色绘制不同颜色的渐隐光晕，可单独设置零队。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "应用范围", 1, "全部|仅同队|仅自己"),

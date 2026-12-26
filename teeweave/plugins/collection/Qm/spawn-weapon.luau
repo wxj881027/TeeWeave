@@ -1,11 +1,15 @@
 -- id=qm.spawn-weapon
 -- name=Qm 出生选枪
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=输入控制
+-- description=首次出生或确认死亡重生时选择已有武器。切换角色、手动换枪或按住开火会终止这次请求。
+-- usage=建议在进服前启用。缺少武器快照时只尝试锤和手枪。
+-- parameters=出生武器
+-- tags=qm_spawn_weapon
 -- permissions=game.input,game.weapon
+-- required=game.input,game.weapon
 
--- 首次出生或确认死亡重生时选择已有武器。切换角色、手动换枪或按住开火会终止这次请求。
--- 操作 建议在进服前启用。缺少武器快照时只尝试锤和手枪。
 local o = weave.options
 local cfg = {
     weapon = o.choice("weapon", "出生武器", 1, "锤|手枪|霰弹枪|榴弹|激光"),

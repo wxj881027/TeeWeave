@@ -1,11 +1,15 @@
 -- id=qm.hammer-skin
 -- name=Qm 锤击换肤
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=外观
+-- description=锤中另一名可见玩家后，在本地借用对方已加载的皮肤。离开、切图或停用时复原。
+-- usage=多人同时命中或攻击者不明时跳过。不会修改服务器资料。
+-- parameters=生效角色、持续秒数 (0 直到换肤)
+-- tags=qm_hammer_swap_skin
 -- permissions=render.style
+-- required=render.style
 
--- 锤中另一名可见玩家后，在本地借用对方已加载的皮肤。离开、切图或停用时复原。
--- 操作 多人同时命中或攻击者不明时跳过。不会修改服务器资料。
 local o = weave.options
 local cfg = {
     target = o.choice("target", "生效角色", 1, "当前|本体和分身"),

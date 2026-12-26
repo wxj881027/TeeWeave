@@ -1,10 +1,13 @@
 -- id=best.shatter
 -- name=Best 死亡碎裂
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=把当前皮肤的身体和双脚拆成 13 片，碎片弹开、碰撞、旋转并消散。
+-- usage=使用当前已加载的皮肤，不保存死亡前完整动作或眼部表情。原版死亡粒子由画面过滤插件另行控制。
+-- parameters=触发角色、持续时间 (毫秒)、扩散速度 (%)、碰撞弹性 (%)、保留皮肤描边、并发上限
+-- tags=bc_death_shatter
 
--- 把当前皮肤的身体和双脚拆成 13 片，碎片弹开、碰撞、旋转并消散。
--- 操作 使用当前已加载的皮肤，不保存死亡前完整动作或眼部表情。原版死亡粒子由画面过滤插件另行控制。
 local o = weave.options
 local cfg = {
     scope = o.choice("scope", "触发角色", 1, "所有人|本体和分身|仅自己"),

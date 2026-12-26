@@ -1,5 +1,11 @@
 -- id=freeze.stats
 -- name=掉水计数服务
+-- version=1.1.0
+-- author=TeeWeave
+-- category=练习与保护
+-- description=分别统计本体和分身进入冻结的次数，供其他插件读取。
+-- usage=单独运行时没有画面。搭配「掉水计数 HUD」查看，首次看见角色已冻结时不计数。
+-- tags=冻结 掉水 统计 服务
 
 local tracks = {}
 local previousConnection = -1

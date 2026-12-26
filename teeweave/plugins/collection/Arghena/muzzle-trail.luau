@@ -1,9 +1,13 @@
 -- id=arghena.muzzle-trail
 -- name=Arghena 枪口弹道拖尾
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=按快照与调参区的抛物线重建手枪、散弹枪弹丸尾迹。
+-- usage=使用手枪或霰弹枪开火。选择是否覆盖其他玩家，可分别控制拖尾长短、粗细和淡出。仅显示当前可见弹丸。
+-- parameters=显示对象、长度、粗细、透明渐变、宽度收尖、采样、不透明度 (%)、配色
+-- tags=tc_weapon_muzzle_trail
 
--- 按快照与调参区的抛物线重建手枪、散弹枪弹丸尾迹。
 local o = weave.options
 local cfg = {
     others = o.choice("others", "显示对象", 1, "自己|所有人"),

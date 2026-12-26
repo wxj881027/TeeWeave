@@ -1,9 +1,14 @@
 -- id=fusion.eclipse
 -- name=Fusion 日蚀羽翼
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=世界特效
+-- description=身后展开分层羽翼，沿光环升起火星。运动时羽片随速度收拢，光环带有跟随延迟。
+-- usage=选择本体或双人范围，可分别调整羽翼大小、光环跟随速度、火星和发光。
+-- parameters=生效角色、展开羽翼、翼展 (%)、扇动速度 (%)、日蚀光环、光环跟随、火星数量、亮度 (%)、羽色、不透明度 (%)
+-- tags=fc_celestial_enabled
+-- groups=duo|角色与羽翼,halo|光环和火星
 
--- 身后展开分层羽翼，沿光环升起火星。运动时羽片随速度收拢，光环带有跟随延迟。
 local o = weave.options
 local cfg = {
     duo = o.choice("duo", "生效角色", 1, "当前控制|本体和分身"),

@@ -27,11 +27,18 @@
 #include <game/voting.h>
 
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <vector>
 
+namespace tw
+{
+struct SBrowser;
+}
+
 class CMenus : public CComponent
 {
+	friend struct tw::SBrowser;
 	static ColorRGBA ms_GuiColor;
 	static ColorRGBA ms_ColorTabbarInactiveOutgame;
 	static ColorRGBA ms_ColorTabbarActiveOutgame;
@@ -585,7 +592,10 @@ protected:
 	// found in menus_settings_general.cpp
 	void RenderSettingsGeneral(CUIRect MainView);
 	void RenderSettingsTeeWeave(CUIRect MainView);
-	void RenderTeeWeaveOptions(CUIRect MainView);
+	void RenderTeeWeavePopup(CUIRect Screen);
+	void CloseTeeWeaveEditor();
+	tw::SBrowser &TwBrowser();
+	std::shared_ptr<tw::SBrowser> m_pTwBrowser;
 	bool RenderTeeWeaveManager(CUIRect MainView, const char *pFeedback);
 	CLineInputBuffered<96> m_TwManagerSearch;
 	bool m_TwOriginal = false;
@@ -595,15 +605,7 @@ protected:
 	char m_aTwPressOwner[65]{};
 	char m_aTwPageMessage[128]{};
 	int64_t m_TwPageMessageUntil = 0;
-	int m_TwOptionPage = 0;
-	bool m_TwCustomOptions = false;
-	int64_t m_TwOptionErrorUntil = 0;
-	void RenderTeeWeavePermission(CUIRect Row, size_t ModIndex);
-	void ConfirmTeeWeavePermission();
 	char m_aTwOptions[65]{};
-	char m_aTwReviewId[65]{};
-	char m_aTwReviewDigest[65]{};
-	char m_aTwReviewPermission[97]{};
 	void RenderThemeSelection(CUIRect MainView);
 
 	// found in menus_settings_graphics.cpp
@@ -690,6 +692,7 @@ public:
 
 	void OpenTeeWeave(const char *pOptions = nullptr, bool Original = false);
 	bool ReviewingTeeWeave() const;
+	void RequestTeeWeaveEnable(const char *pId);
 	bool IsActive() const { return m_MenuActive; }
 	void SetActive(bool Active);
 
@@ -841,6 +844,7 @@ public:
 		POPUP_NONE = 0,
 		POPUP_MESSAGE, // generic message popup (one button)
 		POPUP_CONFIRM, // generic confirmation popup (two buttons)
+		POPUP_TEEWEAVE,
 		POPUP_FIRST_LAUNCH,
 		POPUP_JOIN_TUTORIAL,
 		POPUP_POINTS,

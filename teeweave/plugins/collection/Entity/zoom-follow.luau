@@ -1,10 +1,15 @@
 -- id=entity.zoom-follow
 -- name=Entity 缩放跟随
--- version=1.0.0
+-- version=1.1.0
 -- default=0
+-- category=镜头
+-- description=缩放时调整动态镜头的跟随距离，让角色在画面中的相对偏移更稳定。
+-- usage=打开原版动态镜头后缩放视野。补偿比例为 0 时不平移，最大补偿距离限制镜头偏移量。
+-- parameters=跟随补偿 (%)、最大补偿距离
+-- tags=ec_dyncam_zoom
 -- permissions=camera.control
+-- required=camera.control
 
--- 缩放时调整动态镜头的跟随距离，让角色在画面中的相对偏移更稳定。
 local o = weave.options
 local cfg = {
     strength = o.slider("strength", "跟随补偿 (%)", 100, 0, 100),
